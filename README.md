@@ -1,6 +1,8 @@
 # PixelDesk
 
-> Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto" abaixo).
+> Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto").
+
+**Versão atual: 0.2**
 
 ## 1. O que é
 
@@ -17,56 +19,91 @@ comportamento da tela.
 Ter um dispositivo dedicado de mesa, com aparência de e-reader/terminal retrô/relógio
 digital antigo, confortável para ficar ligado e visível por várias horas.
 
-## 3. Arquitetura
+## 3. O que mudou da 0.1 para a 0.2
+
+A 0.1 já implementava tela sempre ligada, relógio, data, controle de brilho, modo
+ativo/repouso, detecção de toque e a interface retrô inicial — **tudo isso continua
+funcionando exatamente como antes**, sem alteração de comportamento numa instalação
+nova (os valores padrão são os mesmos).
+
+Novidades da 0.2:
+
+- **Tela de configurações**, acessível por um ícone de engrenagem (⚙) discreto no canto
+  superior direito, visível apenas no modo ATIVO.
+- **Brilho ativo configurável** (10%–100%, era fixo em 100%).
+- **Brilho de repouso configurável** (1%–30%, era fixo em 8%).
+- **Tempo de inatividade configurável** (15s / 30s / 1min / 2min / 5min / 10min, era fixo
+  em 30s).
+- **Persistência** de tudo isso via DataStore Preferences — sobrevive a fechar o app,
+  recriar a Activity e reiniciar o aparelho.
+- **Modo noturno**: quando ligado, reduz o brilho ativo e o de repouso pela metade entre
+  22:00 e 07:00 (horário fixo nesta versão, pensado para ser fácil de ajustar depois).
+- Pequenos ajustes visuais: linha divisória fina entre o relógio e o bloco de status no
+  modo ATIVO, reforçando a diferença para o modo REPOUSO (que continua minimalista).
+
+## 4. Arquitetura
 
 ```
-MainActivity          → conecta tudo, não tem lógica de negócio
-    ↓
-ui/Dashboard.kt        → UI (modo ATIVO e modo REPOUSO)
-ui/theme/               → paleta, tipografia, tema Compose
+MainActivity              → cria a Window/BrightnessController, desenha Dashboard ou SettingsScreen
+ui/PixelDeskViewModel     → une IdleController + UserPreferences + modo noturno num único estado de UI
+ui/Dashboard.kt           → tela principal (modo ATIVO e modo REPOUSO)
+ui/SettingsScreen.kt      → tela de configurações (nova na 0.2)
+ui/RetroSlider.kt         → slider de blocos desenhado à mão (nova na 0.2)
+ui/theme/                 → paleta, tipografia, tema Compose (preservado da 0.1)
 
-brightness/BrightnessController → brilho no nível da Window (não altera o brilho global)
-idle/IdleController              → estado ATIVO/REPOUSO por inatividade (testável isoladamente)
-clock/ClockState                 → hora/data local reativas
-state/DeviceState                → enum ATIVO / REPOUSO
-config/AppConfig                 → constantes centrais (nome do app, tempos, brilhos)
+brightness/BrightnessController → brilho no nível da Window (preservado, sem alteração)
+idle/IdleController              → estado ATIVO/REPOUSO por inatividade (preservado; ganhou
+                                    tempo de repouso configurável em runtime)
+clock/ClockState                 → hora/data local reativas (preservado)
+state/DeviceState                → enum ATIVO / REPOUSO (preservado)
+config/AppConfig                 → valores padrão e limites (antes eram fixos)
+
+settings/UserSettings            → modelo de dados das preferências (novo)
+settings/UserPreferences         → persistência via DataStore Preferences (novo)
+settings/NightMode               → janela de horário noturno + fatores de brilho (novo)
 ```
 
-`IdleController` e `BrightnessController` não conhecem Compose nem UI — por isso dá para
-testá-los sem instrumentação (ver seção Testes).
+`IdleController` e `BrightnessController` continuam sem conhecer Compose, Android ou de
+onde vem a configuração — por isso seguem fáceis de testar isoladamente.
 
-## 4. Requisitos
+## 5. Requisitos
 
 - Conta GitHub.
 - Acesso a [GitHub Codespaces](https://github.com/features/codespaces) (ou outro ambiente
   Linux em nuvem com Java 17 instalado/instalável).
-- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado, para
-  instalar o APK depois.
+- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado.
 
 Não é necessário Android Studio local — o projeto é 100% Gradle.
 
-## 5. Renomear o projeto
+## 6. Renomear o projeto
 
-Se decidir trocar o nome "PixelDesk" por outro nome, os únicos lugares a editar são:
+Continua igual à 0.1: edite `AppConfig.APP_NAME` (texto na tela) e `strings.xml` →
+`app_name` (nome do ícone/launcher). Alterar `applicationId`/pacote é opcional.
 
-- `AppConfig.APP_NAME` (texto mostrado na tela).
-- `strings.xml` → `app_name` (nome do ícone/launcher).
-- Opcionalmente `applicationId`/`namespace` no `app/build.gradle.kts` e no
-  `package` dos arquivos `.kt`, se quiser mudar o identificador do pacote também
-  (não é obrigatório).
+## 7. Como usar as configurações
 
-## 6. Como abrir o projeto (sem notebook, via Codespaces)
+Toque no ícone ⚙ no canto superior direito (só aparece no modo ATIVO) para abrir a tela
+de configurações:
 
-1. Crie um repositório novo no GitHub (ex.: `pixeldesk`).
-2. Faça upload de todos os arquivos deste projeto para o repositório (pela interface web
-   do GitHub: "Add file" → "Upload files", ou via `git` se preferir).
-3. No repositório, clique em **Code → Codespaces → Create codespace on main**.
-4. Aguarde o Codespace abrir (ambiente Ubuntu com VS Code no navegador).
+- **BRILHO ATIVO** / **BRILHO REPOUSO**: arraste o dedo sobre a barra de blocos para
+  ajustar. A mudança é aplicada imediatamente.
+- **TEMPO DE REPOUSO**: toque no valor para avançar para a próxima opção
+  (15s → 30s → 1min → 2min → 5min → 10min → volta para 15s).
+- **MODO NOTURNO**: toque para alternar entre LIGADO e DESLIGADO.
 
-## 7. Configurar o ambiente dentro do Codespace
+Toque em "← CONFIGURAÇÕES" para voltar ao painel principal.
 
-O Codespace padrão não vem com Android SDK/Gradle prontos. Rode isto no terminal do
-Codespace (uma vez só):
+Todas as alterações são salvas automaticamente — não há botão "salvar".
+
+## 8. Como abrir o projeto (sem notebook, via Codespaces)
+
+1. Crie (ou reutilize) um repositório no GitHub com este código.
+2. No repositório, clique em **Code → Codespaces → Create codespace on main**.
+3. Aguarde o Codespace abrir (ambiente Ubuntu com VS Code no navegador).
+
+## 9. Configurar o ambiente dentro do Codespace
+
+Se o ambiente ainda não tiver Java/Gradle/Android SDK (primeira vez), rode uma vez:
 
 ```bash
 # Java 17
@@ -91,21 +128,17 @@ yes | sdkmanager --licenses
 sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 ```
 
-Este projeto **não inclui** o wrapper binário do Gradle (`gradlew`/`gradlew.bat` e
-`gradle-wrapper.jar`), pois eles não podem ser gerados sem acesso à internet no ambiente
-onde este código foi escrito. Gere-os uma única vez dentro do Codespace (que tem
-internet):
+Se o wrapper (`gradlew`) ainda não existir no projeto, gere-o uma vez (precisa de
+internet, que o Codespace tem):
 
 ```bash
-cd pixeldesk   # pasta raiz do projeto, onde está settings.gradle.kts
+cd pixeldesk  
 gradle wrapper --gradle-version 8.4 --distribution-type bin
 ```
 
-Isso cria `gradlew`, `gradlew.bat` e `gradle/wrapper/gradle-wrapper.jar` de verdade. A
-partir daí, use sempre `./gradlew` (o wrapper garante a mesma versão do Gradle para
-qualquer pessoa que abrir o projeto depois).
+A partir daí, use sempre `./gradlew`.
 
-## 8. Compilar
+## 10. Compilar
 
 ```bash
 ./gradlew assembleDebug
@@ -117,85 +150,54 @@ O APK de debug é gerado em:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 9. Baixar o APK pelo celular
+## 11. Baixar o APK e instalar no Galaxy A11
 
-Opções mais simples a partir do Codespace:
+Igual à 0.1:
 
-- **Pela interface web do Codespace**: na aba "Explorer", clique com o botão direito em
-  `app/build/outputs/apk/debug/app-debug.apk` → "Download".
-- **Enviando para o próprio repositório** (temporariamente) e baixando pelo app do
-  GitHub no celular.
-- **Por um serviço de transferência** (ex.: enviar por e-mail para si mesma, ou usar um
-  link temporário de compartilhamento de arquivos).
+1. No Codespace, baixe `app/build/outputs/apk/debug/app-debug.apk`.
+2. No A11, habilite **Ajustes → Segurança → Instalar apps desconhecidos**.
+3. Abra o arquivo baixado e confirme a instalação.
+4. Abra o app **PixelDesk**. A versão anterior é substituída automaticamente e as
+   configurações antigas são preservadas.
 
-## 10. Instalar no Galaxy A11
+## 12. Como testar
 
-1. No A11: **Ajustes → Segurança → Instalar apps desconhecidos** → habilite para o app
-   usado para abrir o APK (ex.: "Meus Arquivos" ou o navegador).
-2. Abra o arquivo `app-debug.apk` baixado no aparelho.
-3. Confirme a instalação.
-4. Abra o app **PixelDesk**.
-
-## 11. Como testar
-
-Testes unitários (lógica de `IdleController` e `AppConfig`, sem precisar de emulador):
+Testes unitários (lógica de `IdleController`, `AppConfig` e `NightMode`, sem emulador):
 
 ```bash
 ./gradlew test
 ```
 
-Testes instrumentados de UI (precisam de um emulador ou dispositivo conectado):
+Testes instrumentados (`Dashboard`, `SettingsScreen` e persistência real do
+`UserPreferences`; precisam de emulador ou dispositivo conectado):
 
 ```bash
 ./gradlew connectedAndroidTest
 ```
 
-Cobertura dos testes unitários (`IdleControllerTest`):
+Cobertura adicionada na 0.2:
 
-- estado inicial é `ATIVO`;
-- 30s sem interação → `REPOUSO`;
-- interação → volta para `ATIVO`;
-- interação reinicia o contador de inatividade.
+- `IdleControllerTest`: alteração imediata do tempo ATIVO e nenhuma alteração em REPOUSO.
+- `BrightnessConfigTest`: valores padrão e limites.
+- `NightModeTest`: janela 22:00–07:00.
+- `UserPreferencesTest`: salvamento e persistência entre sessões.
+- `SettingsScreenUiTest`: valores exibidos e callbacks dos controles.
+- `DashboardUiTest`: engrenagem no modo ATIVO e ausência no modo REPOUSO.
 
-E (`BrightnessConfigTest`):
+## 13. Limitações da versão 0.2
 
-- brilho ativo = 100%;
-- brilho de repouso ≈ 8%;
-- tempo até repouso = 30s.
+- Sem integração com Google Agenda, clima, Spotify ou Gemini.
+- Modo noturno usa fator e horário fixos em código.
+- Sem serviço em background: funciona com o app aberto em primeiro plano.
 
-Teste instrumentado (`DashboardUiTest`) verifica que os textos certos aparecem em cada
-modo.
-
-## 12. Limitações da versão 0.1
-
-- Sem integração com Google Agenda, clima, Spotify ou Gemini (vêm em versões futuras).
-- Sem tela de configurações — os valores de brilho/tempo ficam fixos em `AppConfig.kt`.
-- Sem modo noturno separado.
-- Sem persistência de preferências entre sessões (não há nenhuma preferência ainda).
-- Sem serviço em background: o comportamento só funciona com o app aberto em primeiro
-  plano, como pedido para esta versão.
-
-## 13. Roadmap
+## 14. Roadmap
 
 | Versão | Recurso |
 |---|---|
-| 0.1 | Relógio, data, brilho ativo/repouso, tela sempre ligada *(esta versão)* |
-| 0.2 | Tela de configurações (brilho ativo/repouso, tempo até repouso, modo noturno) |
-| 0.3 | Google Agenda (próximo compromisso + agenda do dia) |
+| 0.1 | Relógio, data, brilho ativo/repouso, tela sempre ligada |
+| 0.2 | Configurações de brilho, tempo até repouso e modo noturno *(esta versão)* |
+| 0.3 | Google Agenda |
 | 0.4 | Clima |
 | 0.5 | Timer |
-| 0.6 | Spotify ("Now Playing" + controles) |
-| 0.7 / 0.8 | Integração com o Gemini como assistente (sem wake word ou voz própria) |
-
-### Sugestão de como evoluir cada etapa
-
-- **0.2**: criar um `SettingsRepository` simples (ex.: `DataStore`) e uma tela Compose
-  nova; `AppConfig` deixa de ser `object` com constantes fixas e passa a ler valores
-  salvos, mantendo os mesmos nomes para não quebrar o resto do app.
-- **0.3–0.6**: cada recurso deve virar um módulo próprio (`calendar/`, `weather/`,
-  `timer/`, `spotify/`), expondo um `StateFlow` de dados prontos para a UI — seguindo o
-  mesmo padrão de `IdleController`/`ClockState` já usado na 0.1.
-- **0.7/0.8**: não implementar reconhecimento de voz ou wake word próprios. O objetivo é,
-  no máximo, o dashboard refletir estados relevantes (ex.: próximo evento) que o Gemini
-  também possa consultar — isso deve ser investigado como um passo separado, não faz
-  parte do escopo atual.
+| 0.6 | Spotify |
+| 0.7 / 0.8 | Integração com o Gemini como assistente |

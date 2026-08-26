@@ -6,79 +6,57 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pixeldesk.brightness.BrightnessController
-import com.pixeldesk.config.AppConfig
-import com.pixeldesk.idle.IdleController
-import com.pixeldesk.state.DeviceState
 import com.pixeldesk.ui.Dashboard
+import com.pixeldesk.ui.PixelDeskViewModel
+import com.pixeldesk.ui.SettingsScreen
 import com.pixeldesk.ui.theme.PixelDeskTheme
 
 /**
- * Única Activity do PixelDesk 0.1.
- *
- * Responsabilidades desta classe: ligar os componentes (brilho, inatividade, UI) e nada
- * além disso. A lógica de cada parte vive em suas próprias classes:
- * - [BrightnessController]: brilho da janela.
- * - [IdleController]: estado ATIVO/REPOUSO por inatividade.
- * - [com.pixeldesk.ui.Dashboard]: composable com a interface visual.
+ * Única Activity do PixelDesk.
  */
 class MainActivity : ComponentActivity() {
 
     private lateinit var brightnessController: BrightnessController
-    private lateinit var idleController: IdleController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Mantém a tela ligada enquanto o PixelDesk estiver em primeiro plano (requisito 12).
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         brightnessController = BrightnessController(window)
-        idleController = IdleController(
-            scope = lifecycleScope,
-            restAfterMs = AppConfig.REST_AFTER_MS
-        )
-
-        // Estado inicial ao abrir o app: ATIVO com brilho máximo (requisito 8).
-        brightnessController.setBrightness(AppConfig.ACTIVE_BRIGHTNESS)
 
         setContent {
             PixelDeskTheme {
-                val deviceState by idleController.state.collectAsStateWithLifecycle()
-
-                var brightnessPercent by remember {
-                    mutableIntStateOf((AppConfig.ACTIVE_BRIGHTNESS * 100).toInt())
+                val viewModel: PixelDeskViewModel = viewModel()
+                LaunchedEffect(viewModel) {
+                    viewModel.attachWindow(brightnessController)
                 }
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                var showSettings by remember { mutableStateOf(false) }
 
-                // Sempre que o estado muda (ATIVO <-> REPOUSO), ajusta o brilho da janela.
-                LaunchedEffect(deviceState) {
-                    val brightnessValue = when (deviceState) {
-                        DeviceState.ATIVO -> AppConfig.ACTIVE_BRIGHTNESS
-                        DeviceState.REPOUSO -> AppConfig.REST_BRIGHTNESS
-                    }
-                    brightnessController.setBrightness(brightnessValue)
-                    brightnessPercent = (brightnessValue * 100).toInt()
+                if (showSettings) {
+                    SettingsScreen(
+                        settings = uiState.settings,
+                        onBack = { showSettings = false },
+                        onActiveBrightnessChange = viewModel::setActiveBrightness,
+                        onRestBrightnessChange = viewModel::setRestBrightness,
+                        onRestAfterMsChange = viewModel::setRestAfterMs,
+                        onNightModeChange = viewModel::setNightModeEnabled
+                    )
+                } else {
+                    Dashboard(
+                        state = uiState.deviceState,
+                        brightnessPercent = uiState.brightnessPercent,
+                        onInteraction = viewModel::onInteraction,
+                        onOpenSettings = { showSettings = true }
+                    )
                 }
-
-                Dashboard(
-                    state = deviceState,
-                    brightnessPercent = brightnessPercent,
-                    onInteraction = { idleController.onInteraction() }
-                )
             }
         }
-    }
-
-    override fun onDestroy() {
-        idleController.stop()
-        super.onDestroy()
-        // Nenhuma limpeza de brilho é necessária aqui: o valor ajustado via
-        // WindowManager.LayoutParams pertence só a esta Window. Assim que a Activity é
-        // destruída, o Android volta a usar o brilho global normalmente por conta própria.
     }
 }
