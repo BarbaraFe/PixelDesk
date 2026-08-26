@@ -21,7 +21,8 @@ class DashboardUiTest {
                 Dashboard(
                     state = DeviceState.ATIVO,
                     brightnessPercent = 100,
-                    onInteraction = {}
+                    onInteraction = {},
+                    onOpenSettings = {}
                 )
             }
         }
@@ -36,7 +37,8 @@ class DashboardUiTest {
                 Dashboard(
                     state = DeviceState.ATIVO,
                     brightnessPercent = 100,
-                    onInteraction = {}
+                    onInteraction = {},
+                    onOpenSettings = {}
                 )
             }
         }
@@ -51,12 +53,48 @@ class DashboardUiTest {
                 Dashboard(
                     state = DeviceState.REPOUSO,
                     brightnessPercent = 8,
-                    onInteraction = {}
+                    onInteraction = {},
+                    onOpenSettings = {}
                 )
             }
         }
 
         // No modo repouso o texto "TOQUE PARA INTERAGIR" não deve mais existir.
         composeTestRule.onNodeWithText("TOQUE PARA INTERAGIR").assertDoesNotExist()
+    }
+
+    @Test
+    fun tocarNaEngrenagemAbreConfiguracoes() {
+        var settingsOpened = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    brightnessPercent = 100,
+                    onInteraction = {},
+                    onOpenSettings = { settingsOpened = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("⚙").performClick()
+        assert(settingsOpened)
+    }
+
+    @Test
+    fun modoRepousoNaoMostraEngrenagem() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.REPOUSO,
+                    brightnessPercent = 8,
+                    onInteraction = {},
+                    onOpenSettings = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("⚙").assertDoesNotExist()
     }
 }
