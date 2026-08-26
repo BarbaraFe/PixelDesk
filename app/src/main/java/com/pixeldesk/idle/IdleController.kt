@@ -22,10 +22,13 @@ import kotlinx.coroutines.launch
  */
 class IdleController(
     private val scope: CoroutineScope,
-    private val restAfterMs: Long
+    initialRestAfterMs: Long
 ) {
     private val _state = MutableStateFlow(DeviceState.ATIVO)
     val state: StateFlow<DeviceState> = _state
+
+    var restAfterMs: Long = initialRestAfterMs
+        private set
 
     private var idleJob: Job? = null
 
@@ -37,6 +40,14 @@ class IdleController(
     fun onInteraction() {
         _state.value = DeviceState.ATIVO
         scheduleRestTransition()
+    }
+
+    fun updateRestAfterMs(newRestAfterMs: Long) {
+        if (restAfterMs == newRestAfterMs) return
+        restAfterMs = newRestAfterMs
+        if (_state.value == DeviceState.ATIVO) {
+            scheduleRestTransition()
+        }
     }
 
     private fun scheduleRestTransition() {
