@@ -2,119 +2,161 @@
 
 > Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto").
 
-**Versão atual: 0.2**
+**Versão atual: 0.3.1**
+
+### Nota da 0.3.1
+
+Refinamento incremental sobre a 0.3: o botão/texto "TOQUE PARA INTERAGIR" foi removido
+da interface (redundante — o toque físico na tela já é a interação real). Nenhuma outra
+funcionalidade mudou.
 
 ## 1. O que é
 
 PixelDesk transforma um Samsung Galaxy A11 antigo (sem chip, só no Wi-Fi) em um pequeno
-**smart display de mesa**: um painel sempre ligado com relógio, data, controle de brilho
-e, no futuro, agenda, clima, timer, Spotify e integração com o Gemini.
+**smart display de mesa**: um painel sempre ligado com relógio, data, agenda do dia e
+controle de brilho — e, no futuro, clima, timer, Spotify e integração com o Gemini.
 
 O app **não** implementa um assistente de voz próprio — o Gemini continua sendo o
-assistente do Android. O PixelDesk é só a interface visual e o controlador de
-comportamento da tela.
+assistente do Android. O PixelDesk é a interface visual e o controlador de comportamento
+da tela.
 
 ## 2. Objetivo
 
 Ter um dispositivo dedicado de mesa, com aparência de e-reader/terminal retrô/relógio
-digital antigo, confortável para ficar ligado e visível por várias horas.
+digital antigo, confortável para ficar ligado e visível por várias horas — agora também
+funcionando como painel de compromissos.
 
-## 3. O que mudou da 0.1 para a 0.2
+## 3. Sobre o calendário — importante
 
-A 0.1 já implementava tela sempre ligada, relógio, data, controle de brilho, modo
-ativo/repouso, detecção de toque e a interface retrô inicial — **tudo isso continua
-funcionando exatamente como antes**, sem alteração de comportamento numa instalação
-nova (os valores padrão são os mesmos).
-
-Novidades da 0.2:
-
-- **Tela de configurações**, acessível por um ícone de engrenagem (⚙) discreto no canto
-  superior direito, visível apenas no modo ATIVO.
-- **Brilho ativo configurável** (10%–100%, era fixo em 100%).
-- **Brilho de repouso configurável** (1%–30%, era fixo em 8%).
-- **Tempo de inatividade configurável** (15s / 30s / 1min / 2min / 5min / 10min, era fixo
-  em 30s).
-- **Persistência** de tudo isso via DataStore Preferences — sobrevive a fechar o app,
-  recriar a Activity e reiniciar o aparelho.
-- **Modo noturno**: quando ligado, reduz o brilho ativo e o de repouso pela metade entre
-  22:00 e 07:00 (horário fixo nesta versão, pensado para ser fácil de ajustar depois).
-- Pequenos ajustes visuais: linha divisória fina entre o relógio e o bloco de status no
-  modo ATIVO, reforçando a diferença para o modo REPOUSO (que continua minimalista).
-
-## 4. Arquitetura
+**O PixelDesk não acessa a conta Google diretamente nem usa uma API própria do Google
+Calendar.** Ele lê o calendário já sincronizado no aparelho através do **Calendar
+Provider do Android**:
 
 ```
-MainActivity              → cria a Window/BrightnessController, desenha Dashboard ou SettingsScreen
-ui/PixelDeskViewModel     → une IdleController + UserPreferences + modo noturno num único estado de UI
-ui/Dashboard.kt           → tela principal (modo ATIVO e modo REPOUSO)
-ui/SettingsScreen.kt      → tela de configurações (nova na 0.2)
-ui/RetroSlider.kt         → slider de blocos desenhado à mão (nova na 0.2)
-ui/theme/                 → paleta, tipografia, tema Compose (preservado da 0.1)
-
-brightness/BrightnessController → brilho no nível da Window (preservado, sem alteração)
-idle/IdleController              → estado ATIVO/REPOUSO por inatividade (preservado; ganhou
-                                    tempo de repouso configurável em runtime)
-clock/ClockState                 → hora/data local reativas (preservado)
-state/DeviceState                → enum ATIVO / REPOUSO (preservado)
-config/AppConfig                 → valores padrão e limites (antes eram fixos)
-
-settings/UserSettings            → modelo de dados das preferências (novo)
-settings/UserPreferences         → persistência via DataStore Preferences (novo)
-settings/NightMode               → janela de horário noturno + fatores de brilho (novo)
+Google Calendar (ou qualquer outro app de calendário)
+        ↓ sincroniza
+Android Calendar Provider (armazenamento local do sistema)
+        ↓ leitura local
+PixelDesk
 ```
 
-`IdleController` e `BrightnessController` continuam sem conhecer Compose, Android ou de
-onde vem a configuração — por isso seguem fáceis de testar isoladamente.
+Isso significa: sem backend próprio, sem enviar dados para servidores externos, e os
+eventos aparecem no PixelDesk exatamente como já estão configurados no Google Calendar
+do celular (incluindo recorrências — "toda segunda", etc. — que o próprio Android já
+expande para nós).
 
-## 5. Requisitos
+## 4. O que mudou da 0.2 para a 0.3
+
+Tudo que a 0.2 já fazia continua funcionando sem alteração: brilho ativo/repouso
+configurável, tempo de repouso, modo noturno, persistência via DataStore, tela sempre
+ligada, relógio, data. **A única mudança visual em cima disso**: o bloco de status
+"PIXELDESK / ● ATIVO / BRILHO %" do modo ATIVO deu lugar ao bloco de agenda — os novos
+mockups da 0.3 não pedem mais aquele texto na tela (o brilho continua sendo calculado e
+aplicado exatamente igual, só não tem mais uma linha própria mostrando o valor).
+
+Novidades:
+
+- **Permissão de calendário**: pedida de forma clara no primeiro uso, com opção de
+  recusar sem quebrar o app.
+- **Próximo compromisso** em destaque, com contagem regressiva ("COMEÇA EM 00:12:34").
+- **Evento em andamento**: quando o horário atual está dentro do evento, vira
+  "EM ANDAMENTO" com contagem até o fim.
+- **Agenda do dia completa**, aberta ao tocar no bloco de compromisso.
+- **Eventos de dia inteiro** tratados separadamente (bullets, sem horário).
+- **"Sem compromissos"** e **"calendário indisponível"** como estados dedicados.
+- **Modo repouso** ganhou uma linha mínima ("DAILY QA / EM 12 MIN" ou "AGENDA LIVRE").
+- Atualização periódica da agenda (a cada 5 minutos, mais ao voltar ao app) — sem
+  polling agressivo.
+
+## 5. Arquitetura
+
+```
+MainActivity              → Window/BrightnessController + launcher de permissão + navegação
+    ↓
+ui/PixelDeskViewModel       → une IdleController + UserPreferences + modo noturno + CalendarRepository
+ui/Dashboard.kt               → relógio, data e bloco de agenda (modo ATIVO e REPOUSO)
+ui/AgendaScreen.kt              → agenda completa do dia (nova na 0.3)
+ui/PermissionScreen.kt           → pedido de acesso ao calendário no primeiro uso (nova na 0.3)
+ui/SettingsScreen.kt              → configurações (+ status do calendário na 0.3)
+ui/RetroSlider.kt                   → slider de blocos (preservado da 0.2)
+ui/theme/                             → paleta, tipografia (preservado)
+
+brightness/BrightnessController → brilho na Window (preservado, sem alteração)
+idle/IdleController               → estado ATIVO/REPOUSO (preservado, sem alteração)
+clock/ClockState                    → hora/data formatadas (preservado) + millis crus (novo,
+                                       usado só para calcular contagens regressivas)
+state/DeviceState                     → enum ATIVO / REPOUSO (preservado)
+config/AppConfig                       → valores padrão e limites (preservado)
+
+settings/UserSettings    → +calendarPermissionRequested (novo campo)
+settings/UserPreferences   → persistência via DataStore (preservado + 1 campo novo)
+settings/NightMode           → janela noturna (preservado, sem alteração)
+
+calendar/CalendarEvent   → modelo próprio de evento (novo)
+calendar/CalendarManager   → consulta o Calendar Provider via CalendarContract.Instances (novo)
+calendar/CalendarRepository → único ponto de acesso ao calendário para o resto do app (novo)
+calendar/AgendaState          → lógica pura: próximo evento, em andamento, ordenação,
+                                 formatação de contagem — sem nenhuma dependência de
+                                 Android, testável em JVM puro (novo)
+```
+
+A UI nunca fala com `ContentResolver` ou `CalendarContract` diretamente — só com
+`CalendarRepository`, que por sua vez usa `CalendarManager` para a consulta de baixo
+nível.
+
+## 6. Permissão e privacidade
+
+- É pedida **apenas** `READ_CALENDAR` — leitura, nunca escrita. O PixelDesk não cria,
+  edita nem apaga nenhum evento.
+- Nenhuma outra permissão nova é solicitada (sem contatos, localização, microfone,
+  câmera, SMS, telefone, arquivos ou notificações).
+- Só são lidos: título, horário de início/fim, se é dia inteiro, e o nome do calendário
+  de origem. Participantes, descrição completa e anexos nunca são lidos.
+- Se a usuária recusar, o app continua funcionando normalmente — o dashboard mostra
+  "CALENDÁRIO INDISPONÍVEL" e o relógio/brilho/repouso seguem intactos. É possível pedir
+  a permissão de novo a qualquer momento pela tela de Configurações.
+- Nenhum dado do calendário sai do aparelho — não há envio para servidores externos.
+
+## 7. Requisitos
 
 - Conta GitHub.
-- Acesso a [GitHub Codespaces](https://github.com/features/codespaces) (ou outro ambiente
-  Linux em nuvem com Java 17 instalado/instalável).
-- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado.
+- Acesso a [GitHub Codespaces](https://github.com/features/codespaces) (ou outro
+  ambiente Linux em nuvem com Java 17 instalado/instalável).
+- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado, e com pelo
+  menos uma conta com calendário sincronizado (para ter o que mostrar).
 
-Não é necessário Android Studio local — o projeto é 100% Gradle.
+## 8. Renomear o projeto
 
-## 6. Renomear o projeto
+Continua igual: edite `AppConfig.APP_NAME` e `strings.xml` → `app_name`.
 
-Continua igual à 0.1: edite `AppConfig.APP_NAME` (texto na tela) e `strings.xml` →
-`app_name` (nome do ícone/launcher). Alterar `applicationId`/pacote é opcional.
+## 9. Como usar o calendário
 
-## 7. Como usar as configurações
+1. Na primeira abertura, o PixelDesk pergunta se pode acessar o calendário. Toque em
+   **PERMITIR** (abre o diálogo do sistema) ou **AGORA NÃO** (pula, sem perguntar de
+   novo automaticamente).
+2. Com a permissão concedida, o dashboard passa a mostrar o próximo compromisso do dia
+   com contagem regressiva, ou "EM ANDAMENTO" se um evento estiver rolando agora.
+3. Toque no bloco de compromisso para ver a agenda completa do dia.
+4. Se recusou a permissão antes e mudou de ideia: abra **⚙ Configurações → CALENDÁRIO →
+   ACESSO** e toque para pedir de novo.
 
-Toque no ícone ⚙ no canto superior direito (só aparece no modo ATIVO) para abrir a tela
-de configurações:
-
-- **BRILHO ATIVO** / **BRILHO REPOUSO**: arraste o dedo sobre a barra de blocos para
-  ajustar. A mudança é aplicada imediatamente.
-- **TEMPO DE REPOUSO**: toque no valor para avançar para a próxima opção
-  (15s → 30s → 1min → 2min → 5min → 10min → volta para 15s).
-- **MODO NOTURNO**: toque para alternar entre LIGADO e DESLIGADO.
-
-Toque em "← CONFIGURAÇÕES" para voltar ao painel principal.
-
-Todas as alterações são salvas automaticamente — não há botão "salvar".
-
-## 8. Como abrir o projeto (sem notebook, via Codespaces)
+## 10. Como abrir o projeto (sem notebook, via Codespaces)
 
 1. Crie (ou reutilize) um repositório no GitHub com este código.
 2. No repositório, clique em **Code → Codespaces → Create codespace on main**.
 3. Aguarde o Codespace abrir (ambiente Ubuntu com VS Code no navegador).
 
-## 9. Configurar o ambiente dentro do Codespace
+## 11. Configurar o ambiente dentro do Codespace
 
-Se o ambiente ainda não tiver Java/Gradle/Android SDK (primeira vez), rode uma vez:
+Se o ambiente ainda não tiver Java/Gradle/Android SDK, rode uma vez:
 
 ```bash
-# Java 17
 sudo apt-get update && sudo apt-get install -y openjdk-17-jdk unzip
 
-# Gradle via SDKMAN
 curl -s "https://get.sdkman.io" | bash
 source "$HOME/.sdkman/bin/sdkman-init.sh"
 sdk install gradle 8.4
 
-# Android command-line tools (SDK)
 mkdir -p ~/android-sdk/cmdline-tools
 cd ~/android-sdk/cmdline-tools
 curl -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
@@ -132,13 +174,11 @@ Se o wrapper (`gradlew`) ainda não existir no projeto, gere-o uma vez (precisa 
 internet, que o Codespace tem):
 
 ```bash
-cd pixeldesk  
+cd pixeldesk   # pasta raiz do projeto, onde está settings.gradle.kts
 gradle wrapper --gradle-version 8.4 --distribution-type bin
 ```
 
-A partir daí, use sempre `./gradlew`.
-
-## 10. Compilar
+## 12. Compilar
 
 ```bash
 ./gradlew assembleDebug
@@ -150,61 +190,81 @@ O APK de debug é gerado em:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 11. Baixar o APK e instalar no Galaxy A11
+## 13. Instalar no Galaxy A11
 
-Igual à 0.1:
+1. Baixe `app/build/outputs/apk/debug/app-debug.apk` do Codespace.
+2. No A11: **Ajustes → Segurança → Instalar apps desconhecidos** → habilite para o app
+   usado para abrir o APK.
+3. Abra o arquivo baixado e confirme a instalação — a versão anterior é substituída
+   automaticamente, preferências e permissão de calendário (se já concedida) continuam
+   valendo.
 
-1. No Codespace, baixe `app/build/outputs/apk/debug/app-debug.apk`.
-2. No A11, habilite **Ajustes → Segurança → Instalar apps desconhecidos**.
-3. Abra o arquivo baixado e confirme a instalação.
-4. Abra o app **PixelDesk**. A versão anterior é substituída automaticamente e as
-   configurações antigas são preservadas.
+## 14. Como testar
 
-## 12. Como testar
-
-Testes unitários (lógica de `IdleController`, `AppConfig` e `NightMode`, sem emulador):
+Testes unitários (lógica de agenda, idle, brilho, modo noturno — sem emulador):
 
 ```bash
 ./gradlew test
 ```
 
-Testes instrumentados (`Dashboard`, `SettingsScreen` e persistência real do
-`UserPreferences`; precisam de emulador ou dispositivo conectado):
+Testes instrumentados (UI e persistência real; precisam de emulador/dispositivo):
 
 ```bash
 ./gradlew connectedAndroidTest
 ```
 
-Cobertura adicionada na 0.2:
+Cobertura adicionada na 0.3 (requisito 29):
 
-- `IdleControllerTest`: alteração imediata do tempo ATIVO e nenhuma alteração em REPOUSO.
-- `BrightnessConfigTest`: valores padrão e limites.
-- `NightModeTest`: janela 22:00–07:00.
-- `UserPreferencesTest`: salvamento e persistência entre sessões.
-- `SettingsScreenUiTest`: valores exibidos e callbacks dos controles.
-- `DashboardUiTest`: engrenagem no modo ATIVO e ausência no modo REPOUSO.
+- `AgendaStateTest`: agenda vazia, próximo evento com contagem correta, evento em
+  andamento com contagem até o fim, evento terminado não aparece mais, ordenação
+  cronológica, evento de dia inteiro tratado à parte, eventos simultâneos não quebram o
+  app.
+- `CalendarEventTest`: limites exatos de `isOngoing`/`isUpcoming`/`isFinished`.
+- `AgendaScreenUiTest` / `PermissionScreenUiTest` / `DashboardUiTest` (instrumentados):
+  estados visuais corretos e navegação entre telas.
 
-## 13. Calendário na versão 0.3
+### Checklist de teste manual no Galaxy A11 (requisito 30)
 
-- Na primeira abertura, o app solicita a permissão de leitura do calendário do Android.
-- A agenda mostra eventos de hoje, incluindo eventos recorrentes e compromissos de dia inteiro.
-- O Dashboard exibe o evento em andamento ou o próximo compromisso e abre a agenda completa ao tocar em `ABRIR AGENDA`.
-- A integração lê apenas o Calendar Provider local; o Google Agenda precisa estar sincronizado no aparelho.
+- [ ] Abrir o PixelDesk.
+- [ ] Permitir acesso ao calendário.
+- [ ] Confirmar que os eventos de hoje aparecem.
+- [ ] Confirmar o próximo compromisso em destaque.
+- [ ] Confirmar horário de início/fim exibido.
+- [ ] Confirmar que a contagem regressiva anda a cada segundo.
+- [ ] Chegar no horário de uma reunião e confirmar que vira "EM ANDAMENTO".
+- [ ] Confirmar contagem regressiva até o término.
+- [ ] Tocar no bloco de agenda e confirmar a lista completa do dia.
+- [ ] Confirmar que eventos de dia inteiro aparecem como bullets, sem horário.
+- [ ] Testar um dia sem compromissos (ou mover o relógio) → "SEM MAIS COMPROMISSOS".
+- [ ] Negar a permissão e confirmar que o app continua funcionando normalmente.
+- [ ] Conceder a permissão depois, pela tela de Configurações.
+- [ ] Colocar o app em repouso e confirmar que o próximo compromisso resumido continua
+      visível.
+- [ ] Confirmar que o relógio continua funcionando no repouso.
+- [ ] Confirmar que o brilho ativo/repouso/modo noturno continuam exatamente como na 0.2.
+- [ ] Confirmar que a tela continua sempre ligada.
 
-## 14. Limitações da versão 0.3
+## 15. Limitações da versão 0.3
 
-- Sem integração direta com a API do Google Agenda, clima, Spotify ou Gemini.
-- Modo noturno usa fator e horário fixos em código.
-- Sem serviço em background: funciona com o app aberto em primeiro plano.
+- Todos os calendários visíveis do aparelho são considerados juntos — ainda não há como
+  escolher só alguns (o campo "CALENDÁRIOS: TODOS" nas configurações já está preparado
+  para isso numa versão futura).
+- Eventos com status "cancelado" (mas não excluídos) podem ainda aparecer — só eventos
+  marcados como excluídos são filtrados nesta versão.
+- Eventos de dia inteiro usam a data em UTC como o Android as armazena; em fusos muito
+  distantes de UTC isso pode, em casos raros, deslocar um evento de dia inteiro para o
+  dia adjacente na exibição. Não afeta eventos com horário.
+- Sem clima, Spotify, e-mail, notificações ou Gemini (vêm em versões futuras).
+- Sem serviço em background: a agenda só atualiza com o app aberto em primeiro plano.
 
-## 15. Roadmap
+## 16. Roadmap
 
 | Versão | Recurso |
 |---|---|
 | 0.1 | Relógio, data, brilho ativo/repouso, tela sempre ligada |
-| 0.2 | Configurações de brilho, tempo até repouso e modo noturno *(esta versão)* |
-| 0.3 | Google Agenda *(esta versão)* |
+| 0.2 | Configurações (brilho, tempo de repouso, modo noturno) |
+| 0.3 | Calendário: próximo compromisso, agenda do dia, contagem regressiva *(esta versão)* |
 | 0.4 | Clima |
 | 0.5 | Timer |
-| 0.6 | Spotify |
-| 0.7 / 0.8 | Integração com o Gemini como assistente |
+| 0.6 | Spotify ("Now Playing" + controles) |
+| 0.7 / 0.8 | Integração com o Gemini como assistente (sem wake word ou voz própria) |
