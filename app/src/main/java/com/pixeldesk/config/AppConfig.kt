@@ -12,7 +12,7 @@ object AppConfig {
     /** Nome exibido na tela principal. O nome do pacote/app Android continua em strings.xml. */
     const val APP_NAME = "PIXELDESK"
 
-    const val VERSION = "0.2"
+    const val VERSION = "0.3"
 
     // ---- Brilho ----
     /** Brilho da janela quando o dispositivo está em modo ATIVO (0.0f a 1.0f). */

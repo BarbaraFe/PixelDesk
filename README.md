@@ -184,19 +184,26 @@ Cobertura adicionada na 0.2:
 - `SettingsScreenUiTest`: valores exibidos e callbacks dos controles.
 - `DashboardUiTest`: engrenagem no modo ATIVO e ausência no modo REPOUSO.
 
-## 13. Limitações da versão 0.2
+## 13. Calendário na versão 0.3
 
-- Sem integração com Google Agenda, clima, Spotify ou Gemini.
+- Na primeira abertura, o app solicita a permissão de leitura do calendário do Android.
+- A agenda mostra eventos de hoje, incluindo eventos recorrentes e compromissos de dia inteiro.
+- O Dashboard exibe o evento em andamento ou o próximo compromisso e abre a agenda completa ao tocar em `ABRIR AGENDA`.
+- A integração lê apenas o Calendar Provider local; o Google Agenda precisa estar sincronizado no aparelho.
+
+## 14. Limitações da versão 0.3
+
+- Sem integração direta com a API do Google Agenda, clima, Spotify ou Gemini.
 - Modo noturno usa fator e horário fixos em código.
 - Sem serviço em background: funciona com o app aberto em primeiro plano.
 
-## 14. Roadmap
+## 15. Roadmap
 
 | Versão | Recurso |
 |---|---|
 | 0.1 | Relógio, data, brilho ativo/repouso, tela sempre ligada |
 | 0.2 | Configurações de brilho, tempo até repouso e modo noturno *(esta versão)* |
-| 0.3 | Google Agenda |
+| 0.3 | Google Agenda *(esta versão)* |
 | 0.4 | Clima |
 | 0.5 | Timer |
 | 0.6 | Spotify |

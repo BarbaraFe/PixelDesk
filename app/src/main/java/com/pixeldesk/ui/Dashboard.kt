@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.pixeldesk.clock.rememberClock
+import com.pixeldesk.calendar.AgendaHighlight
+import com.pixeldesk.calendar.AgendaState
+import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.config.AppConfig
 import com.pixeldesk.state.DeviceState
 import com.pixeldesk.ui.theme.PixelBorder
@@ -31,22 +34,37 @@ import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
 @Composable
-fun Dashboard(state: DeviceState, brightnessPercent: Int, onInteraction: () -> Unit, onOpenSettings: () -> Unit) {
+fun Dashboard(
+    state: DeviceState,
+    brightnessPercent: Int,
+    events: List<CalendarEvent> = emptyList(),
+    onInteraction: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAgenda: () -> Unit = {}
+) {
     val clock by rememberClock()
+    val highlight = AgendaState.computeHighlight(events, System.currentTimeMillis())
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { detectTapGestures(onTap = { onInteraction() }) }) {
         ScreenTexture(Modifier.fillMaxSize())
         if (state == DeviceState.ATIVO) {
             Text("⚙", style = MaterialTheme.typography.titleLarge, color = PixelTextSecondary, modifier = Modifier.align(Alignment.TopEnd).padding(20.dp).clickable { onOpenSettings() })
         }
         when (state) {
-            DeviceState.ATIVO -> ActiveContent(clock.time, clock.dateLine, brightnessPercent, Modifier.align(Alignment.Center))
+            DeviceState.ATIVO -> ActiveContent(clock.time, clock.dateLine, brightnessPercent, highlight, onOpenAgenda, Modifier.align(Alignment.Center))
             DeviceState.REPOUSO -> RestContent(clock.time, clock.dateLine, Modifier.align(Alignment.Center))
         }
     }
 }
 
 @Composable
-private fun ActiveContent(time: String, dateLine: String, brightnessPercent: Int, modifier: Modifier = Modifier) {
+private fun ActiveContent(
+    time: String,
+    dateLine: String,
+    brightnessPercent: Int,
+    highlight: AgendaHighlight,
+    onOpenAgenda: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(time, style = MaterialTheme.typography.displayLarge, color = PixelTextPrimary)
         Spacer(Modifier.height(12.dp))
@@ -59,10 +77,20 @@ private fun ActiveContent(time: String, dateLine: String, brightnessPercent: Int
         StatusLine("● ATIVO")
         StatusLine("BRILHO $brightnessPercent%")
         Spacer(Modifier.height(40.dp))
+        Box(Modifier.clickable { onOpenAgenda() }.border(1.dp, PixelBorder).padding(horizontal = 20.dp, vertical = 10.dp)) {
+            Text(agendaLabel(highlight), style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+        }
+        Spacer(Modifier.height(12.dp))
         Box(Modifier.border(1.dp, PixelBorder).padding(horizontal = 20.dp, vertical = 10.dp)) {
             Text("TOQUE PARA INTERAGIR", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
         }
     }
+}
+
+private fun agendaLabel(highlight: AgendaHighlight): String = when (highlight) {
+    AgendaHighlight.NoEvents -> "ABRIR AGENDA"
+    is AgendaHighlight.Ongoing -> "AGORA: ${highlight.event.title}"
+    is AgendaHighlight.Upcoming -> "PRÓXIMO: ${highlight.event.title}"
 }
 
 @Composable

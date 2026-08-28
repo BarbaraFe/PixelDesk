@@ -1,8 +1,10 @@
 package com.pixeldesk.ui
 
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.pixeldesk.config.AppConfig
 import com.pixeldesk.state.DeviceState
 import com.pixeldesk.ui.theme.PixelDeskTheme
@@ -60,7 +62,7 @@ class DashboardUiTest {
         }
 
         // No modo repouso o texto "TOQUE PARA INTERAGIR" não deve mais existir.
-        composeTestRule.onNodeWithText("TOQUE PARA INTERAGIR").assertDoesNotExist()
+        composeTestRule.onAllNodesWithText("TOQUE PARA INTERAGIR").assertCountEquals(0)
     }
 
     @Test
@@ -95,6 +97,6 @@ class DashboardUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("⚙").assertDoesNotExist()
+        composeTestRule.onAllNodesWithText("⚙").assertCountEquals(0)
     }
 }
