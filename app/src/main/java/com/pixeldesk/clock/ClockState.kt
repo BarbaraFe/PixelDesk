@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -23,9 +22,6 @@ private val MESES = listOf(
 
 private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 
-fun formatClockTime(timeMillis: Long): String =
-    TIME_FORMATTER.format(Instant.ofEpochMilli(timeMillis).atZone(java.time.ZoneId.systemDefault()))
-
 private fun formatNow(): ClockSnapshot {
     val now = LocalDateTime.now()
     val time = TIME_FORMATTER.format(now)
@@ -38,6 +34,12 @@ private fun formatNow(): ClockSnapshot {
     return ClockSnapshot(time = time, dateLine = dateLine)
 }
 
+/** Formata um instante (epoch millis) como "HH:mm" no fuso horário local — usado pela agenda. */
+fun formatClockTime(epochMillis: Long): String {
+    val zoned = java.time.Instant.ofEpochMilli(epochMillis).atZone(java.time.ZoneId.systemDefault())
+    return TIME_FORMATTER.format(zoned)
+}
+
 /**
  * Relógio reativo: atualiza a cada segundo enquanto estiver na composição.
  * Como o formato exibido é "HH:mm", o segundo exato não aparece na tela, mas atualizar
@@ -48,6 +50,22 @@ fun rememberClock(): State<ClockSnapshot> {
     return produceState(initialValue = formatNow()) {
         while (true) {
             value = formatNow()
+            delay(1000L)
+        }
+    }
+}
+
+/**
+ * Epoch millis atual, atualizado a cada segundo — usado pela 0.3 para calcular contagens
+ * regressivas de compromissos. Mantido separado de [rememberClock] (em vez de expor
+ * millis por lá) para não alterar o contrato de algo que já funciona; o custo de um
+ * segundo `produceState` a mais, atualizando 1x/segundo, é desprezível no A11.
+ */
+@Composable
+fun rememberNowMillis(): State<Long> {
+    return produceState(initialValue = System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
             delay(1000L)
         }
     }
