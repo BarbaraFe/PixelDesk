@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -21,6 +22,9 @@ private val MESES = listOf(
 )
 
 private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+
+fun formatClockTime(timeMillis: Long): String =
+    TIME_FORMATTER.format(Instant.ofEpochMilli(timeMillis).atZone(java.time.ZoneId.systemDefault()))
 
 private fun formatNow(): ClockSnapshot {
     val now = LocalDateTime.now()

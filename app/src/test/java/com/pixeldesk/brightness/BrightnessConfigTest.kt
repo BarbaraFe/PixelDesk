@@ -19,6 +19,7 @@ class BrightnessConfigTest {
     @Test
     fun `tempo ate o repouso e 30 segundos`() {
         assertEquals(30_000L, AppConfig.DEFAULT_REST_AFTER_MS)
+    }
 
     @Test
     fun `modo noturno vem desligado por padrao`() {
@@ -35,6 +36,5 @@ class BrightnessConfigTest {
     fun `limites de brilho de repouso sao 1 e 30 por cento`() {
         assertEquals(0.01f, AppConfig.MIN_REST_BRIGHTNESS)
         assertEquals(0.30f, AppConfig.MAX_REST_BRIGHTNESS)
-    }
     }
 }
