@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+        Única permissão nova da 0.3. Só leitura — o PixelDesk nunca cria, edita ou
+        apaga eventos, e não solicita nenhuma outra permissão (contatos, localização,
+        etc.), conforme requisito de privacidade da 0.3.
+    -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <application

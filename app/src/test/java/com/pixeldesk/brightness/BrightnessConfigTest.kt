@@ -7,23 +7,24 @@ import org.junit.Test
 class BrightnessConfigTest {
 
     @Test
-    fun `brilho ativo e 100 por cento`() {
+    fun `brilho ativo padrao e 100 por cento`() {
         assertEquals(1.0f, AppConfig.DEFAULT_ACTIVE_BRIGHTNESS)
     }
 
     @Test
-    fun `brilho de repouso e aproximadamente 8 por cento`() {
+    fun `brilho de repouso padrao e aproximadamente 8 por cento`() {
         assertEquals(0.08f, AppConfig.DEFAULT_REST_BRIGHTNESS)
     }
 
     @Test
-    fun `tempo ate o repouso e 30 segundos`() {
+    fun `tempo padrao ate o repouso e 30 segundos`() {
         assertEquals(30_000L, AppConfig.DEFAULT_REST_AFTER_MS)
     }
 
     @Test
     fun `modo noturno vem desligado por padrao`() {
-        assertEquals(false, com.pixeldesk.settings.UserSettings().nightModeEnabled)
+        val settings = com.pixeldesk.settings.UserSettings()
+        assertEquals(false, settings.nightModeEnabled)
     }
 
     @Test

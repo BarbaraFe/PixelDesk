@@ -25,38 +25,147 @@ import com.pixeldesk.ui.theme.PixelGreen
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
+/**
+ * Tela de configurações da 0.2. Segue a mesma estética retrô do Dashboard: fundo escuro,
+ * tipografia monospace, blocos e linhas finas — sem componentes Material 3 chamativos.
+ */
 @Composable
-fun SettingsScreen(settings: UserSettings, onBack: () -> Unit, onActiveBrightnessChange: (Float) -> Unit, onRestBrightnessChange: (Float) -> Unit, onRestAfterMsChange: (Long) -> Unit, onNightModeChange: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(24.dp)) {
-        Row(Modifier.fillMaxWidth().clickable { onBack() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("← CONFIGURAÇÕES", style = MaterialTheme.typography.titleLarge, color = PixelTextPrimary)
+fun SettingsScreen(
+    settings: UserSettings,
+    calendarPermissionGranted: Boolean,
+    onBack: () -> Unit,
+    onActiveBrightnessChange: (Float) -> Unit,
+    onRestBrightnessChange: (Float) -> Unit,
+    onRestAfterMsChange: (Long) -> Unit,
+    onNightModeChange: (Boolean) -> Unit,
+    onRequestCalendarPermission: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onBack() }
+                .padding(vertical = 8.dp)
+        ) {
+            Text(
+                text = "← CONFIGURAÇÕES",
+                style = MaterialTheme.typography.titleLarge,
+                color = PixelTextPrimary
+            )
         }
+
         Spacer(Modifier.height(32.dp))
-        RetroSlider("BRILHO ATIVO", "${(settings.activeBrightness * 100).toInt()}%", normalize(settings.activeBrightness, AppConfig.MIN_ACTIVE_BRIGHTNESS, AppConfig.MAX_ACTIVE_BRIGHTNESS), { onActiveBrightnessChange(denormalize(it, AppConfig.MIN_ACTIVE_BRIGHTNESS, AppConfig.MAX_ACTIVE_BRIGHTNESS)) })
+
+        RetroSlider(
+            label = "BRILHO ATIVO",
+            valuePercentText = "${(settings.activeBrightness * 100).toInt()}%",
+            progress = normalize(
+                settings.activeBrightness,
+                AppConfig.MIN_ACTIVE_BRIGHTNESS,
+                AppConfig.MAX_ACTIVE_BRIGHTNESS
+            ),
+            onProgressChange = { progress ->
+                onActiveBrightnessChange(
+                    denormalize(progress, AppConfig.MIN_ACTIVE_BRIGHTNESS, AppConfig.MAX_ACTIVE_BRIGHTNESS)
+                )
+            }
+        )
+
         Spacer(Modifier.height(28.dp))
-        RetroSlider("BRILHO REPOUSO", "${(settings.restBrightness * 100).toInt()}%", normalize(settings.restBrightness, AppConfig.MIN_REST_BRIGHTNESS, AppConfig.MAX_REST_BRIGHTNESS), { onRestBrightnessChange(denormalize(it, AppConfig.MIN_REST_BRIGHTNESS, AppConfig.MAX_REST_BRIGHTNESS)) })
+
+        RetroSlider(
+            label = "BRILHO REPOUSO",
+            valuePercentText = "${(settings.restBrightness * 100).toInt()}%",
+            progress = normalize(
+                settings.restBrightness,
+                AppConfig.MIN_REST_BRIGHTNESS,
+                AppConfig.MAX_REST_BRIGHTNESS
+            ),
+            onProgressChange = { progress ->
+                onRestBrightnessChange(
+                    denormalize(progress, AppConfig.MIN_REST_BRIGHTNESS, AppConfig.MAX_REST_BRIGHTNESS)
+                )
+            }
+        )
+
         Spacer(Modifier.height(36.dp))
-        SettingRow("TEMPO DE REPOUSO", formatRestDuration(settings.restAfterMs)) {
-            val options = AppConfig.REST_DURATION_OPTIONS_MS
-            val currentIndex = options.indexOf(settings.restAfterMs).let { if (it == -1) 1 else it }
-            onRestAfterMsChange(options[(currentIndex + 1) % options.size])
-        }
+
+        SettingRow(
+            label = "TEMPO DE REPOUSO",
+            value = formatRestDuration(settings.restAfterMs),
+            onTap = {
+                val options = AppConfig.REST_DURATION_OPTIONS_MS
+                val currentIndex = options.indexOf(settings.restAfterMs).let { if (it == -1) 1 else it }
+                val nextIndex = (currentIndex + 1) % options.size
+                onRestAfterMsChange(options[nextIndex])
+            }
+        )
+
         Spacer(Modifier.height(20.dp))
-        SettingRow("MODO NOTURNO", if (settings.nightModeEnabled) "LIGADO (22:00-07:00)" else "DESLIGADO") { onNightModeChange(!settings.nightModeEnabled) }
+
+        SettingRow(
+            label = "MODO NOTURNO",
+            value = if (settings.nightModeEnabled) "LIGADO (22:00–07:00)" else "DESLIGADO",
+            onTap = { onNightModeChange(!settings.nightModeEnabled) }
+        )
+
+        Spacer(Modifier.height(36.dp))
+
+        Text(
+            text = "CALENDÁRIO",
+            style = MaterialTheme.typography.labelSmall,
+            color = PixelTextSecondary
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        SettingRow(
+            label = "ACESSO",
+            value = if (calendarPermissionGranted) "PERMITIDO" else "NÃO AUTORIZADO — TOQUE PARA PEDIR",
+            onTap = { if (!calendarPermissionGranted) onRequestCalendarPermission() }
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        // Preparado para a 0.4+: por enquanto o PixelDesk sempre considera todos os
+        // calendários visíveis do aparelho (requisito 15/21) — sem seleção nesta versão.
+        SettingRow(
+            label = "CALENDÁRIOS",
+            value = "TODOS",
+            onTap = {}
+        )
     }
 }
 
+/** Linha de configuração "de opção única", que avança ao ser tocada — sem menus ou diálogos. */
 @Composable
 private fun SettingRow(label: String, value: String, onTap: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable { onTap() }.border(1.dp, PixelBorder).padding(vertical = 14.dp, horizontal = 16.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onTap() }
+            .border(width = 1.dp, color = PixelBorder)
+            .padding(vertical = 14.dp, horizontal = 16.dp)
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
         Spacer(Modifier.height(6.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = PixelGreen)
+        Text(text = value, style = MaterialTheme.typography.bodyLarge, color = PixelGreen)
     }
 }
 
-private fun normalize(value: Float, min: Float, max: Float) = ((value - min) / (max - min)).coerceIn(0f, 1f)
-private fun denormalize(progress: Float, min: Float, max: Float) = (min + progress * (max - min)).coerceIn(min, max)
+private fun normalize(value: Float, min: Float, max: Float): Float =
+    ((value - min) / (max - min)).coerceIn(0f, 1f)
+
+private fun denormalize(progress: Float, min: Float, max: Float): Float =
+    (min + progress * (max - min)).coerceIn(min, max)
+
 private fun formatRestDuration(ms: Long): String {
     val seconds = ms / 1000
     return when {
