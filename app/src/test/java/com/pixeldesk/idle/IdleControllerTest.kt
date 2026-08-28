@@ -77,12 +77,14 @@ class IdleControllerTest {
     fun `alterar o tempo de repouso vale imediatamente quando ATIVO`() = runTest {
         val controller = IdleController(scope = this, initialRestAfterMs = restAfterMs)
 
+        // Simula a usuária mudando "TEMPO DE REPOUSO" na tela de configurações para 10s.
         controller.updateRestAfterMs(10_000L)
 
         advanceTimeBy(10_100L)
         runCurrent()
 
         assertEquals(DeviceState.REPOUSO, controller.state.value)
+
         controller.stop()
     }
 
@@ -92,9 +94,36 @@ class IdleControllerTest {
 
         advanceTimeBy(restAfterMs + 100)
         runCurrent()
+        assertEquals(DeviceState.REPOUSO, controller.state.value)
+
+        // Mudar a configuração enquanto já está em repouso não deve "acordar" o dispositivo.
         controller.updateRestAfterMs(5_000L)
 
         assertEquals(DeviceState.REPOUSO, controller.state.value)
+
+        controller.stop()
+    }
+
+    @Test
+    fun `toques repetidos mantem ATIVO sem comportamento inconsistente`() = runTest {
+        val controller = IdleController(scope = this, initialRestAfterMs = restAfterMs)
+
+        // Simula vários toques seguidos, cada um cancelando e reagendando o job anterior
+        // (nenhuma exceção, nenhum job "vazando" em paralelo).
+        repeat(10) {
+            controller.onInteraction()
+            assertEquals(DeviceState.ATIVO, controller.state.value)
+        }
+
+        // Só entra em REPOUSO restAfterMs depois do ÚLTIMO toque, não antes.
+        advanceTimeBy(restAfterMs - 100)
+        runCurrent()
+        assertEquals(DeviceState.ATIVO, controller.state.value)
+
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(DeviceState.REPOUSO, controller.state.value)
+
         controller.stop()
     }
 }
