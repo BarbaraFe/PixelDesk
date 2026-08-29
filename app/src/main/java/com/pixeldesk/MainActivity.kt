@@ -108,7 +108,9 @@ class MainActivity : ComponentActivity() {
                             onNightModeChange = viewModel::setNightModeEnabled,
                             onRequestCalendarPermission = {
                                 permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                            }
+                            },
+                            onWeatherCityChange = viewModel::setWeatherCity,
+                            onWeatherUpdateIntervalChange = viewModel::setWeatherUpdateInterval
                         )
                     }
 
@@ -124,9 +126,11 @@ class MainActivity : ComponentActivity() {
                             state = uiState.deviceState,
                             todayEvents = uiState.todayEvents,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
+                            weather = uiState.weather,
                             onInteraction = { viewModel.onInteraction() },
                             onOpenSettings = { showSettings = true },
-                            onOpenAgenda = { showAgenda = true }
+                            onOpenAgenda = { showAgenda = true },
+                            onRefreshWeather = { viewModel.refreshWeatherManually() }
                         )
                     }
                 }
