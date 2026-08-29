@@ -16,5 +16,12 @@ data class UserSettings(
     val nightModeEnabled: Boolean = false,
     // Novidade da 0.3: guarda se a tela de permissão do calendário já foi mostrada
     // (permitida ou recusada), para não insistir a cada vez que o app abre.
-    val calendarPermissionRequested: Boolean = false
+    val calendarPermissionRequested: Boolean = false,
+    // Novidades da 0.4: cidade configurada para o clima, coordenadas já resolvidas por
+    // geocodificação (nulas até a primeira consulta bem-sucedida — assim não
+    // geocodificamos de novo a cada atualização), e o intervalo entre atualizações.
+    val weatherCity: String = AppConfig.DEFAULT_WEATHER_CITY,
+    val weatherLatitude: Double? = null,
+    val weatherLongitude: Double? = null,
+    val weatherUpdateIntervalMs: Long = AppConfig.DEFAULT_WEATHER_UPDATE_INTERVAL_MS
 )

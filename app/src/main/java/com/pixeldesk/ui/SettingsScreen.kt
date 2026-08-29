@@ -11,12 +11,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.pixeldesk.config.AppConfig
 import com.pixeldesk.settings.UserSettings
@@ -26,8 +36,11 @@ import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
 /**
- * Tela de configurações da 0.2. Segue a mesma estética retrô do Dashboard: fundo escuro,
+ * Tela de configurações. Segue a mesma estética retrô do Dashboard: fundo escuro,
  * tipografia monospace, blocos e linhas finas — sem componentes Material 3 chamativos.
+ *
+ * Novidade da 0.4: seção CLIMA (cidade + intervalo de atualização). As seções DISPLAY,
+ * CLIMA e CALENDÁRIO seguem a organização pedida no requisito 23.
  */
 @Composable
 fun SettingsScreen(
@@ -38,7 +51,9 @@ fun SettingsScreen(
     onRestBrightnessChange: (Float) -> Unit,
     onRestAfterMsChange: (Long) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
-    onRequestCalendarPermission: () -> Unit
+    onRequestCalendarPermission: () -> Unit,
+    onWeatherCityChange: (String) -> Unit,
+    onWeatherUpdateIntervalChange: (Long) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -62,6 +77,10 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+
+        SectionHeader("DISPLAY")
+
+        Spacer(Modifier.height(16.dp))
 
         RetroSlider(
             label = "BRILHO ATIVO",
@@ -95,7 +114,7 @@ fun SettingsScreen(
             }
         )
 
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(28.dp))
 
         SettingRow(
             label = "TEMPO DE REPOUSO",
@@ -118,13 +137,33 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(36.dp))
 
-        Text(
-            text = "CALENDÁRIO",
-            style = MaterialTheme.typography.labelSmall,
-            color = PixelTextSecondary
+        SectionHeader("CLIMA")
+
+        Spacer(Modifier.height(16.dp))
+
+        WeatherCityField(
+            currentCity = settings.weatherCity,
+            onCommit = onWeatherCityChange
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(20.dp))
+
+        SettingRow(
+            label = "ATUALIZAÇÃO",
+            value = formatWeatherInterval(settings.weatherUpdateIntervalMs),
+            onTap = {
+                val options = AppConfig.WEATHER_UPDATE_INTERVAL_OPTIONS_MS
+                val currentIndex = options.indexOf(settings.weatherUpdateIntervalMs).let { if (it == -1) 1 else it }
+                val nextIndex = (currentIndex + 1) % options.size
+                onWeatherUpdateIntervalChange(options[nextIndex])
+            }
+        )
+
+        Spacer(Modifier.height(36.dp))
+
+        SectionHeader("CALENDÁRIO")
+
+        Spacer(Modifier.height(16.dp))
 
         SettingRow(
             label = "ACESSO",
@@ -134,14 +173,23 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(20.dp))
 
-        // Preparado para a 0.4+: por enquanto o PixelDesk sempre considera todos os
-        // calendários visíveis do aparelho (requisito 15/21) — sem seleção nesta versão.
+        // Preparado para o futuro: por enquanto o PixelDesk sempre considera todos os
+        // calendários visíveis do aparelho — sem seleção nesta versão.
         SettingRow(
             label = "CALENDÁRIOS",
             value = "TODOS",
             onTap = {}
         )
     }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = PixelGreen
+    )
 }
 
 /** Linha de configuração "de opção única", que avança ao ser tocada — sem menus ou diálogos. */
@@ -160,6 +208,37 @@ private fun SettingRow(label: String, value: String, onTap: () -> Unit) {
     }
 }
 
+/**
+ * Campo de texto para a cidade do clima. Digitar não salva a cada tecla (evitaria
+ * geocodificar a cada letra); o valor só é aplicado ao confirmar no teclado ("concluído").
+ */
+@Composable
+private fun WeatherCityField(currentCity: String, onCommit: (String) -> Unit) {
+    var text by remember(currentCity) { mutableStateOf(currentCity) }
+    val focusManager = LocalFocusManager.current
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(text = "LOCAL", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+        Spacer(Modifier.height(8.dp))
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = PixelTextPrimary),
+            cursorBrush = SolidColor(PixelGreen),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                onCommit(text.trim())
+                focusManager.clearFocus()
+            }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(width = 1.dp, color = PixelBorder)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        )
+    }
+}
+
 private fun normalize(value: Float, min: Float, max: Float): Float =
     ((value - min) / (max - min)).coerceIn(0f, 1f)
 
@@ -173,5 +252,15 @@ private fun formatRestDuration(ms: Long): String {
         seconds == 60L -> "1 minuto"
         seconds % 60 == 0L -> "${seconds / 60} minutos"
         else -> "$seconds segundos"
+    }
+}
+
+private fun formatWeatherInterval(ms: Long): String {
+    val minutes = ms / 60_000
+    return when {
+        minutes < 60 -> "$minutes minutos"
+        minutes == 60L -> "1 hora"
+        minutes % 60 == 0L -> "${minutes / 60} horas"
+        else -> "$minutes minutos"
     }
 }
