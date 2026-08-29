@@ -6,11 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,17 +39,19 @@ import com.pixeldesk.ui.theme.PixelRed
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.ui.theme.PixelYellow
+import com.pixeldesk.weather.WeatherUiState
+import com.pixeldesk.weather.formatElapsedSince
+import com.pixeldesk.weather.formatTemperature
 
 /**
- * Tela principal do PixelDesk: relógio + data + destaque de agenda, com duas variantes
+ * Tela principal do PixelDesk: relógio + data + agenda + clima, com duas variantes
  * visuais (ATIVO / REPOUSO) controladas de fora por [state]. Lógica de brilho,
- * inatividade e calendário continua fora daqui — este composable só desenha e repassa
- * eventos.
+ * inatividade, calendário e clima continua fora daqui — este composable só desenha e
+ * repassa eventos.
  *
- * Novidade da 0.3: o bloco de status "PIXELDESK / ● ATIVO / BRILHO %" da 0.2 deu lugar
- * ao próximo compromisso (ou ao aviso de calendário indisponível). O brilho continua
- * funcionando exatamente igual por trás — só deixou de ter uma linha própria na tela,
- * já que os novos mockups da 0.3 não a incluem mais.
+ * Novidade da 0.4: bloco de clima abaixo do próximo compromisso, seguindo a prioridade
+ * visual pedida (1º horário, 2º compromisso, 3º clima). Tocar no bloco de clima atualiza
+ * manualmente (requisito 6) — não abre nenhuma tela nova.
  *
  * Qualquer toque na tela dispara [onInteraction]. Tocar no bloco de agenda abre
  * [AgendaScreen] via [onOpenAgenda].
@@ -57,9 +61,11 @@ fun Dashboard(
     state: DeviceState,
     todayEvents: List<CalendarEvent>,
     calendarPermissionGranted: Boolean,
+    weather: WeatherUiState,
     onInteraction: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenAgenda: () -> Unit
+    onOpenAgenda: () -> Unit,
+    onRefreshWeather: () -> Unit
 ) {
     val clock by rememberClock()
     val nowMillis by rememberNowMillis()
@@ -92,9 +98,11 @@ fun Dashboard(
                 dateLine = clock.dateLine,
                 todayEvents = todayEvents,
                 calendarPermissionGranted = calendarPermissionGranted,
+                weather = weather,
                 nowMillis = nowMillis,
                 onOpenAgenda = onOpenAgenda,
                 onOpenSettings = onOpenSettings,
+                onRefreshWeather = onRefreshWeather,
                 modifier = Modifier.align(Alignment.Center)
             )
 
@@ -103,6 +111,7 @@ fun Dashboard(
                 dateLine = clock.dateLine,
                 todayEvents = todayEvents,
                 calendarPermissionGranted = calendarPermissionGranted,
+                weather = weather,
                 nowMillis = nowMillis,
                 modifier = Modifier.align(Alignment.Center)
             )
@@ -116,9 +125,11 @@ private fun ActiveContent(
     dateLine: String,
     todayEvents: List<CalendarEvent>,
     calendarPermissionGranted: Boolean,
+    weather: WeatherUiState,
     nowMillis: Long,
     onOpenAgenda: () -> Unit,
     onOpenSettings: () -> Unit,
+    onRefreshWeather: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -141,19 +152,9 @@ private fun ActiveContent(
             color = PixelTextSecondary
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Divider()
 
-        // Linha divisória fina separando o relógio do bloco de agenda — reforça a
-        // separação visual entre modo ATIVO e REPOUSO (mantida da 0.2).
-        Box(
-            modifier = Modifier
-                .width(160.dp)
-                .height(1.dp)
-                .background(PixelBorder)
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
+        // Prioridade 2: próximo compromisso (preservado da 0.3).
         CalendarSection(
             events = todayEvents,
             calendarPermissionGranted = calendarPermissionGranted,
@@ -161,14 +162,36 @@ private fun ActiveContent(
             onOpenAgenda = onOpenAgenda,
             onOpenSettings = onOpenSettings
         )
+
+        Divider()
+
+        // Prioridade 3: clima (novo na 0.4).
+        WeatherSection(
+            weather = weather,
+            nowMillis = nowMillis,
+            onRefresh = onRefreshWeather,
+            onOpenSettings = onOpenSettings
+        )
     }
+}
+
+/** Linha divisória fina reutilizada entre os blocos do modo ATIVO. */
+@Composable
+private fun Divider() {
+    Spacer(modifier = Modifier.height(28.dp))
+    Box(
+        modifier = Modifier
+            .width(160.dp)
+            .height(1.dp)
+            .background(PixelBorder)
+    )
+    Spacer(modifier = Modifier.height(28.dp))
 }
 
 /**
  * Bloco central de agenda do modo ATIVO: próximo compromisso, evento em andamento,
- * "agenda livre" ou aviso de permissão — dependendo do estado atual (requisitos 5, 6, 7
- * e 2). Tocar nele abre a agenda completa (ou as configurações, se o calendário estiver
- * indisponível).
+ * "agenda livre" ou aviso de permissão. Tocar nele abre a agenda completa (ou as
+ * configurações, se o calendário estiver indisponível). Preservado da 0.3.
  */
 @Composable
 private fun CalendarSection(
@@ -305,12 +328,116 @@ private fun CalendarSection(
     }
 }
 
+/**
+ * Bloco de clima do modo ATIVO (novo na 0.4). Cobre os estados de carregando, não
+ * configurado, indisponível (sem internet e sem cache) e pronto (com indicação de dado
+ * desatualizado quando vem do cache). Tocar atualiza manualmente — desabilitado durante
+ * o carregamento, para não disparar duas requisições ao mesmo tempo (requisito 6).
+ */
+@Composable
+private fun WeatherSection(
+    weather: WeatherUiState,
+    nowMillis: Long,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val isLoading = weather is WeatherUiState.Loading
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !isLoading) {
+                if (weather is WeatherUiState.NotConfigured) onOpenSettings() else onRefresh()
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        when (weather) {
+            is WeatherUiState.Loading -> {
+                Text("CLIMA", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+                Spacer(Modifier.height(6.dp))
+                Text("CARREGANDO...", style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
+            }
+
+            is WeatherUiState.NotConfigured -> {
+                Text("CLIMA", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "LOCAL NÃO CONFIGURADO",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PixelTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("⚙ CONFIGURAÇÕES", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+            }
+
+            is WeatherUiState.Unavailable -> {
+                Text("CLIMA", style = MaterialTheme.typography.labelSmall, color = PixelRed)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "NÃO FOI POSSÍVEL ATUALIZAR",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PixelTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                Text("TOQUE PARA TENTAR NOVAMENTE", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+            }
+
+            is WeatherUiState.Ready -> {
+                WeatherIcon(condition = weather.data.condition, modifier = Modifier.size(40.dp))
+                Spacer(Modifier.height(8.dp))
+
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = formatTemperature(weather.data.temperature),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = PixelTextPrimary
+                    )
+                }
+                Text(
+                    text = weather.data.condition.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PixelTextSecondary
+                )
+
+                if (weather.data.minTemperature != null && weather.data.maxTemperature != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "${formatTemperature(weather.data.maxTemperature)} / ${formatTemperature(weather.data.minTemperature)}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = PixelTextSecondary
+                    )
+                }
+
+                weather.data.feelsLike?.let { feelsLike ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "SENS. ${formatTemperature(feelsLike)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PixelTextSecondary
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                val updatedLabel = if (weather.isStale) {
+                    "ATUALIZADO ${formatElapsedSince(weather.data.updatedAt, nowMillis)} • SEM CONEXÃO"
+                } else {
+                    "ATUALIZADO ${formatClockTime(weather.data.updatedAt)}"
+                }
+                Text(text = updatedLabel, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+            }
+        }
+    }
+}
+
 @Composable
 private fun RestContent(
     time: String,
     dateLine: String,
     todayEvents: List<CalendarEvent>,
     calendarPermissionGranted: Boolean,
+    weather: WeatherUiState,
     nowMillis: Long,
     modifier: Modifier = Modifier
 ) {
@@ -334,8 +461,24 @@ private fun RestContent(
             color = PixelTextSecondary
         )
 
-        // Resumo mínimo de agenda no repouso (requisito 18) — só quando o calendário
-        // está disponível; se não estiver, o repouso fica exatamente como na 0.2.
+        // Clima reduzido no repouso (requisito 19): só temperatura + condição, sem
+        // "atualizado", sem controles. Nada aparece se ainda não houver um clima pronto.
+        if (weather is WeatherUiState.Ready) {
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+                text = formatTemperature(weather.data.temperature),
+                style = MaterialTheme.typography.bodyLarge,
+                color = PixelTextSecondary
+            )
+            Text(
+                text = weather.data.condition.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = PixelTextSecondary
+            )
+        }
+
+        // Resumo mínimo de agenda no repouso (preservado da 0.3) — só quando o
+        // calendário está disponível; se não estiver, o repouso fica igual ao da 0.2.
         if (calendarPermissionGranted) {
             val highlight = remember(todayEvents, nowMillis) {
                 AgendaState.computeHighlight(todayEvents, nowMillis)
