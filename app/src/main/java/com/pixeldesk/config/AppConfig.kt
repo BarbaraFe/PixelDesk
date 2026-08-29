@@ -13,7 +13,7 @@ object AppConfig {
     /** Nome exibido na tela principal. O nome do pacote/app Android continua em strings.xml. */
     const val APP_NAME = "PIXELDESK"
 
-    const val VERSION = "0.3.1"
+    const val VERSION = "0.4"
 
     // ---- Valores padrão (idênticos aos fixos da 0.1) ----
     const val DEFAULT_ACTIVE_BRIGHTNESS = 1.0f
@@ -35,5 +35,23 @@ object AppConfig {
         120_000L,
         300_000L,
         600_000L
+    )
+
+    // ---- Novidades da 0.4: clima ----
+    /**
+     * Cidade padrão sugerida na primeira execução — totalmente editável em
+     * Configurações. O A11-alvo deste projeto mora em Contagem/MG.
+     */
+    const val DEFAULT_WEATHER_CITY = "Contagem, MG"
+
+    /** Intervalo padrão entre atualizações automáticas do clima (requisito 5: nada de polling agressivo). */
+    const val DEFAULT_WEATHER_UPDATE_INTERVAL_MS = 30 * 60_000L
+
+    /** Opções de intervalo oferecidas na tela de configurações. */
+    val WEATHER_UPDATE_INTERVAL_OPTIONS_MS = listOf(
+        15 * 60_000L,
+        30 * 60_000L,
+        60 * 60_000L,
+        120 * 60_000L
     )
 }
