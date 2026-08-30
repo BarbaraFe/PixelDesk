@@ -44,6 +44,16 @@ object TimerController {
         )
     }
 
+    /** Recomeça um timer já existente desde o início da duração original. */
+    fun restart(timer: DeskTimer, nowMillis: Long): DeskTimer {
+        val duration = timer.durationMillis.coerceAtLeast(0L)
+        return if (duration <= 0L) DeskTimer(status = TimerStatus.IDLE) else start(
+            durationMillis = duration,
+            nowMillis = nowMillis,
+            id = timer.id
+        )
+    }
+
     /** Cancela e volta imediatamente para um estado limpo (IDLE) — sem timer ativo. */
     fun cancel(timer: DeskTimer): DeskTimer = DeskTimer(status = TimerStatus.IDLE)
 

@@ -49,6 +49,7 @@ fun Dashboard(
     onCreateTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onResumeTimer: () -> Unit,
+    onRestartTimer: () -> Unit = {},
     onCancelTimer: () -> Unit,
     onDismissTimer: () -> Unit
 ) {
@@ -94,6 +95,7 @@ fun Dashboard(
                     onCreateTimer = onCreateTimer,
                     onPauseTimer = onPauseTimer,
                     onResumeTimer = onResumeTimer,
+                    onRestartTimer = onRestartTimer,
                     onCancelTimer = onCancelTimer,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -125,6 +127,7 @@ fun Dashboard(
                     onCreateTimer = onCreateTimer,
                     onPauseTimer = onPauseTimer,
                     onResumeTimer = onResumeTimer,
+                    onRestartTimer = onRestartTimer,
                     onCancelTimer = onCancelTimer,
                     modifier = Modifier.align(Alignment.Center)
                 )

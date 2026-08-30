@@ -44,6 +44,7 @@ fun PortraitActiveContent(
     onCreateTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onResumeTimer: () -> Unit,
+    onRestartTimer: () -> Unit = {},
     onCancelTimer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -78,6 +79,7 @@ fun PortraitActiveContent(
                 onCreateTimer = onCreateTimer,
                 onPause = onPauseTimer,
                 onResume = onResumeTimer,
+                onRestart = onRestartTimer,
                 onCancel = onCancelTimer
             )
         }
@@ -100,6 +102,7 @@ fun PortraitActiveContent(
                 onCreateTimer = onCreateTimer,
                 onPause = onPauseTimer,
                 onResume = onResumeTimer,
+                onRestart = onRestartTimer,
                 onCancel = onCancelTimer
             )
         }

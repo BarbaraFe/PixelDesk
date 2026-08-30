@@ -13,5 +13,6 @@ val PixelGreen = Color(0xFF9BAF88)
 val PixelYellow = Color(0xFFC2B77C)
 val PixelBlue = Color(0xFF8299A3)
 val PixelRed = Color(0xFFA77C78)
+val PixelAmber = Color(0xFFCF9A4A)
 
 val PixelBorder = Color(0xFF2A2C2A)
