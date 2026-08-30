@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.pixeldesk.config.AppConfig
+import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserSettings
 import com.pixeldesk.ui.theme.PixelBorder
 import com.pixeldesk.ui.theme.PixelGreen
@@ -39,8 +41,8 @@ import com.pixeldesk.ui.theme.PixelTextSecondary
  * Tela de configurações. Segue a mesma estética retrô do Dashboard: fundo escuro,
  * tipografia monospace, blocos e linhas finas — sem componentes Material 3 chamativos.
  *
- * Novidade da 0.4: seção CLIMA (cidade + intervalo de atualização). As seções DISPLAY,
- * CLIMA e CALENDÁRIO seguem a organização pedida no requisito 23.
+ * Novidade da 0.5: seção ORIENTAÇÃO (automática/vertical/horizontal). As seções DISPLAY,
+ * CLIMA e CALENDÁRIO seguem a organização já estabelecida na 0.4.
  */
 @Composable
 fun SettingsScreen(
@@ -53,7 +55,8 @@ fun SettingsScreen(
     onNightModeChange: (Boolean) -> Unit,
     onRequestCalendarPermission: () -> Unit,
     onWeatherCityChange: (String) -> Unit,
-    onWeatherUpdateIntervalChange: (Long) -> Unit
+    onWeatherUpdateIntervalChange: (Long) -> Unit,
+    onOrientationModeChange: (OrientationMode) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -179,6 +182,53 @@ fun SettingsScreen(
             label = "CALENDÁRIOS",
             value = "TODOS",
             onTap = {}
+        )
+
+        Spacer(Modifier.height(36.dp))
+
+        SectionHeader("ORIENTAÇÃO")
+
+        Spacer(Modifier.height(16.dp))
+
+        OrientationOption(
+            label = "AUTOMÁTICA",
+            selected = settings.orientationMode == OrientationMode.AUTO,
+            onClick = { onOrientationModeChange(OrientationMode.AUTO) }
+        )
+        Spacer(Modifier.height(10.dp))
+        OrientationOption(
+            label = "VERTICAL",
+            selected = settings.orientationMode == OrientationMode.PORTRAIT,
+            onClick = { onOrientationModeChange(OrientationMode.PORTRAIT) }
+        )
+        Spacer(Modifier.height(10.dp))
+        OrientationOption(
+            label = "HORIZONTAL",
+            selected = settings.orientationMode == OrientationMode.LANDSCAPE,
+            onClick = { onOrientationModeChange(OrientationMode.LANDSCAPE) }
+        )
+    }
+}
+
+@Composable
+private fun OrientationOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 6.dp)
+    ) {
+        Text(
+            text = if (selected) "◉" else "○",
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) PixelGreen else PixelTextSecondary
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) PixelGreen else PixelTextSecondary
         )
     }
 }

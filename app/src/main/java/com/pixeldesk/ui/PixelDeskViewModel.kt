@@ -9,9 +9,14 @@ import com.pixeldesk.calendar.CalendarRepository
 import com.pixeldesk.config.AppConfig
 import com.pixeldesk.idle.IdleController
 import com.pixeldesk.settings.NightMode
+import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserPreferences
 import com.pixeldesk.settings.UserSettings
 import com.pixeldesk.state.DeviceState
+import com.pixeldesk.timer.DeskTimer
+import com.pixeldesk.timer.TimerController
+import com.pixeldesk.timer.TimerRepository
+import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.weather.WeatherOutcome
 import com.pixeldesk.weather.WeatherRepository
 import com.pixeldesk.weather.WeatherUiState
@@ -33,23 +38,27 @@ data class PixelDeskUiState(
     val todayEvents: List<CalendarEvent> = emptyList(),
     val calendarPermissionGranted: Boolean = false,
     // Novidade da 0.4:
-    val weather: WeatherUiState = WeatherUiState.Loading
+    val weather: WeatherUiState = WeatherUiState.Loading,
+    // Novidade da 0.5:
+    val timer: DeskTimer = DeskTimer()
 )
 
 /**
- * Une as peças que a 0.3 já tinha soltas dentro da MainActivity, mais o clima da 0.4:
+ * Une as peças que a 0.4 já tinha soltas dentro da MainActivity, mais o timer da 0.5:
  * - [IdleController] → estado ATIVO/REPOUSO (preservado, sem alteração nesta versão).
  * - [BrightnessController] → aplica o brilho na Window (preservado, sem alteração).
- * - [UserPreferences] → configurações persistidas (preservado; ganhou campos novos).
+ * - [UserPreferences] → configurações persistidas (preservado; ganhou orientationMode).
  * - [CalendarRepository] → eventos de hoje (preservado, sem alteração nesta versão).
- * - [WeatherRepository] → clima atual, atualizado periodicamente, sem polling agressivo
- *   (requisito 5), com cache local para funcionar offline (requisito 16).
+ * - [WeatherRepository] → clima atual (preservado, sem alteração nesta versão).
+ * - [TimerRepository] → timer do PixelDesk, com um único loop de segundo (nunca vários
+ *   concorrentes) recalculando o tempo restante a partir do horário real do dispositivo.
  */
 class PixelDeskViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = UserPreferences(application)
     private val calendarRepository = CalendarRepository(application)
     private val weatherRepository = WeatherRepository(application)
+    private val timerRepository = TimerRepository(application)
 
     private val idleController = IdleController(
         scope = viewModelScope,
@@ -70,6 +79,12 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     // simples Boolean já é suficiente — sem necessidade de Mutex.
     private var weatherRefreshInProgress = false
     private var lastWeatherCity: String? = null
+
+    // Último estado do timer lido/gravado no DataStore. O tick de cada segundo trabalha
+    // em cima dele em memória; só grava de volta quando o status realmente muda (início,
+    // pausa, retomada, cancelamento ou chegada a zero) — nunca a cada segundo, para não
+    // encher o DataStore de escritas.
+    private var persistedTimer: DeskTimer = DeskTimer()
 
     private val _uiState = MutableStateFlow(PixelDeskUiState())
     val uiState: StateFlow<PixelDeskUiState> = _uiState
@@ -121,8 +136,8 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Clima (novo na 0.4): busca ao iniciar e sempre que a cidade configurada mudar
-        // (requisito 5: "quando a configuração de localização mudar").
+        // Clima (preservado da 0.4, sem alteração): busca ao iniciar e sempre que a
+        // cidade configurada mudar.
         viewModelScope.launch {
             preferences.settings.collect { settings ->
                 if (settings.weatherCity != lastWeatherCity) {
@@ -132,13 +147,43 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Atualização periódica do clima — intervalo configurável, nunca por segundo
-        // (requisito 5: "isso é PROIBIDO").
         viewModelScope.launch {
             while (true) {
                 val intervalMs = preferences.settings.first().weatherUpdateIntervalMs
                 delay(intervalMs)
                 performWeatherRefresh(preferences.settings.first())
+            }
+        }
+
+        // Timer (novo na 0.5): ao carregar do disco (abertura do app), recalcula na hora
+        // pelo relógio real — é isso que restaura corretamente um timer que ficou
+        // "rodando" enquanto o app estava fechado.
+        viewModelScope.launch {
+            timerRepository.timer.collect { stored ->
+                val recalculated = TimerController.tick(stored, System.currentTimeMillis())
+                persistedTimer = recalculated
+                if (recalculated != stored) {
+                    timerRepository.save(recalculated)
+                }
+                _uiState.update { it.copy(timer = recalculated) }
+            }
+        }
+
+        // Único loop de segundo para o timer (requisito: nunca múltiplos loops
+        // concorrentes). Só faz algo quando há um timer RUNNING; só grava no DataStore
+        // quando ele chega a FINISHED — o restante do tempo, a contagem só existe em
+        // memória, recalculada a cada tick.
+        viewModelScope.launch {
+            while (true) {
+                delay(1_000L)
+                if (persistedTimer.status == TimerStatus.RUNNING) {
+                    val recalculated = TimerController.tick(persistedTimer, System.currentTimeMillis())
+                    _uiState.update { it.copy(timer = recalculated) }
+                    if (recalculated.status == TimerStatus.FINISHED) {
+                        persistedTimer = recalculated
+                        timerRepository.save(recalculated)
+                    }
+                }
             }
         }
     }
@@ -169,6 +214,10 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch { preferences.setNightModeEnabled(value) }
     }
 
+    fun setOrientationMode(value: OrientationMode) {
+        viewModelScope.launch { preferences.setOrientationMode(value) }
+    }
+
     /** Chamado assim que a tela de permissão é dispensada (permitida ou "agora não"). */
     fun markCalendarPermissionRequested() {
         viewModelScope.launch { preferences.setCalendarPermissionRequested(true) }
@@ -194,8 +243,9 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /**
-     * Chamado quando a Activity volta ao foreground. Atualiza calendário (preservado da
-     * 0.3) e clima (novo na 0.4) — sem depender de fechar/abrir o app.
+     * Chamado quando a Activity volta ao foreground. Atualiza calendário e clima
+     * (preservado da 0.3/0.4) e recalcula o timer pelo relógio real — sem depender de
+     * fechar/abrir o app.
      */
     fun onResumeFromForeground() {
         calendarPermissionGranted.value = calendarRepository.hasPermission()
@@ -206,6 +256,41 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             if (!weatherRefreshInProgress) {
                 performWeatherRefresh(preferences.settings.first())
             }
+        }
+        applyTimerTransition { TimerController.tick(persistedTimer, System.currentTimeMillis()) }
+    }
+
+    // ---- Timer (novo na 0.5) ----
+
+    fun startTimer(minutes: Int) {
+        val clampedMinutes = minutes.coerceIn(AppConfig.MIN_TIMER_MINUTES, AppConfig.MAX_TIMER_MINUTES)
+        applyTimerTransition {
+            TimerController.start(durationMillis = clampedMinutes * 60_000L, nowMillis = System.currentTimeMillis())
+        }
+    }
+
+    fun pauseTimer() {
+        applyTimerTransition { TimerController.pause(persistedTimer, System.currentTimeMillis()) }
+    }
+
+    fun resumeTimer() {
+        applyTimerTransition { TimerController.resume(persistedTimer, System.currentTimeMillis()) }
+    }
+
+    fun cancelTimer() {
+        applyTimerTransition { TimerController.cancel(persistedTimer) }
+    }
+
+    fun dismissTimer() {
+        applyTimerTransition { TimerController.dismiss(persistedTimer) }
+    }
+
+    private fun applyTimerTransition(transition: () -> DeskTimer) {
+        viewModelScope.launch {
+            val updated = transition()
+            persistedTimer = updated
+            timerRepository.save(updated)
+            _uiState.update { it.copy(timer = updated) }
         }
     }
 
