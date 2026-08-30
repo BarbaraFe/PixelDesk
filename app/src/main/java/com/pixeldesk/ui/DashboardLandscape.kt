@@ -53,6 +53,7 @@ fun LandscapeActiveContent(
     onCreateTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onResumeTimer: () -> Unit,
+    onRestartTimer: () -> Unit = {},
     onCancelTimer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -118,6 +119,7 @@ fun LandscapeActiveContent(
                     onCreateTimer = onCreateTimer,
                     onPause = onPauseTimer,
                     onResume = onResumeTimer,
+                    onRestart = onRestartTimer,
                     onCancel = onCancelTimer
                 )
             }

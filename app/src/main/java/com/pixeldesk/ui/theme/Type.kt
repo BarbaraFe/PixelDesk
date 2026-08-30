@@ -20,25 +20,25 @@ val PixelTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 72.sp,
-        letterSpacing = 2.sp
+        fontSize = 80.sp,
+        letterSpacing = 4.sp
     ),
     titleLarge = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 18.sp,
-        letterSpacing = 4.sp
+        fontSize = 20.sp,
+        letterSpacing = 6.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        letterSpacing = 1.sp
+        fontSize = 15.sp,
+        letterSpacing = 2.sp
     ),
     labelSmall = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
-        letterSpacing = 2.sp
+        letterSpacing = 4.sp
     )
 )

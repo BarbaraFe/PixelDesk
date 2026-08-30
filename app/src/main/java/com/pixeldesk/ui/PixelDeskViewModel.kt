@@ -155,18 +155,18 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Timer (novo na 0.5): ao carregar do disco (abertura do app), recalcula na hora
-        // pelo relógio real — é isso que restaura corretamente um timer que ficou
-        // "rodando" enquanto o app estava fechado.
+        // Timer (novo na 0.5): lê o estado persistido uma única vez na abertura do app,
+        // recalcula pelo relógio real e depois deixa o loop de segundo continuar sozinho.
+        // Isso evita um ciclo infinito de leitura/escrita criado por re-salvar o mesmo valor
+        // toda vez que o timer recalcula o tempo restante em memória.
         viewModelScope.launch {
-            timerRepository.timer.collect { stored ->
-                val recalculated = TimerController.tick(stored, System.currentTimeMillis())
-                persistedTimer = recalculated
-                if (recalculated != stored) {
-                    timerRepository.save(recalculated)
-                }
-                _uiState.update { it.copy(timer = recalculated) }
+            val stored = timerRepository.timer.first()
+            val restored = TimerController.tick(stored, System.currentTimeMillis())
+            persistedTimer = restored
+            if (restored != stored) {
+                timerRepository.save(restored)
             }
+            _uiState.update { it.copy(timer = restored) }
         }
 
         // Único loop de segundo para o timer (requisito: nunca múltiplos loops
@@ -262,11 +262,15 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
 
     // ---- Timer (novo na 0.5) ----
 
-    fun startTimer(minutes: Int) {
-        val clampedMinutes = minutes.coerceIn(AppConfig.MIN_TIMER_MINUTES, AppConfig.MAX_TIMER_MINUTES)
+    fun startTimer(durationMillis: Long) {
+        val clampedDuration = durationMillis.coerceIn(AppConfig.MIN_TIMER_MS, AppConfig.MAX_TIMER_MS)
         applyTimerTransition {
-            TimerController.start(durationMillis = clampedMinutes * 60_000L, nowMillis = System.currentTimeMillis())
+            TimerController.start(durationMillis = clampedDuration, nowMillis = System.currentTimeMillis())
         }
+    }
+
+    fun startTimer(minutes: Int) {
+        startTimer(minutes * 60_000L)
     }
 
     fun pauseTimer() {
@@ -275,6 +279,10 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resumeTimer() {
         applyTimerTransition { TimerController.resume(persistedTimer, System.currentTimeMillis()) }
+    }
+
+    fun restartTimer() {
+        applyTimerTransition { TimerController.restart(persistedTimer, System.currentTimeMillis()) }
     }
 
     fun cancelTimer() {
