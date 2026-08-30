@@ -1,6 +1,7 @@
 package com.pixeldesk
 
 import android.Manifest
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -13,13 +14,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import com.pixeldesk.brightness.BrightnessController
+import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.ui.AgendaScreen
+import com.pixeldesk.ui.CreateTimerScreen
 import com.pixeldesk.ui.Dashboard
 import com.pixeldesk.ui.PermissionScreen
 import com.pixeldesk.ui.PixelDeskViewModel
@@ -29,11 +32,11 @@ import com.pixeldesk.ui.theme.PixelDeskTheme
 /**
  * Única Activity do PixelDesk.
  *
- * A orquestração de brilho/inatividade/preferências/calendário vive em
+ * A orquestração de brilho/inatividade/preferências/calendário/clima/timer vive em
  * [PixelDeskViewModel] (sobrevive à recriação da Activity). Esta classe continua com
  * responsabilidades bem pontuais: preparar a Window (tela sempre ligada +
- * BrightnessController — preservado da 0.1/0.2), registrar o launcher de permissão do
- * calendário (novo na 0.3) e decidir qual tela mostrar.
+ * BrightnessController — preservado desde a 0.1), registrar o launcher de permissão do
+ * calendário, aplicar a orientação configurada (novo na 0.5) e decidir qual tela mostrar.
  */
 class MainActivity : ComponentActivity() {
 
@@ -43,8 +46,8 @@ class MainActivity : ComponentActivity() {
         // Mantém a tela ligada enquanto o PixelDesk estiver em primeiro plano (preservado da 0.1/0.2).
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // Preservado da 0.1/0.2: o brilho é controlado só no nível desta Window, nunca
-        // no brilho global do Android. A integração com o calendário não mexe nisso.
+        // Preservado desde a 0.1: o brilho é controlado só no nível desta Window, nunca
+        // no brilho global do Android.
         val brightnessController = BrightnessController(window)
 
         setContent {
@@ -55,8 +58,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.attachWindow(brightnessController)
                 }
 
-                // Mecanismo oficial de permissão do Android (requisito 1) — este launcher
-                // só dispara o diálogo do sistema; a decisão é sempre da usuária.
+                // Mecanismo oficial de permissão do Android — este launcher só dispara o
+                // diálogo do sistema; a decisão é sempre da usuária.
                 val permissionLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission()
                 ) { granted ->
@@ -64,8 +67,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.markCalendarPermissionRequested()
                 }
 
-                // Atualiza a agenda quando o app volta ao foreground (requisito 11), sem
-                // depender de fechar/abrir o app.
+                // Atualiza calendário/clima/timer quando o app volta ao foreground, sem
+                // depender de fechar/abrir o app (preservado da 0.3/0.4).
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner, viewModel) {
                     val observer = LifecycleEventObserver { _, event ->
@@ -79,8 +82,21 @@ class MainActivity : ComponentActivity() {
 
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+                // Aplica a orientação configurada (novo na 0.5). O manifest declara
+                // configChanges para orientação/tamanho de tela, então isso NÃO recria a
+                // Activity — apenas gira a janela; o Compose recompõe sozinho ao detectar
+                // a mudança via LocalConfiguration dentro de Dashboard.kt.
+                LaunchedEffect(uiState.settings.orientationMode) {
+                    requestedOrientation = when (uiState.settings.orientationMode) {
+                        OrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                        OrientationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        OrientationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    }
+                }
+
                 var showSettings by remember { mutableStateOf(false) }
                 var showAgenda by remember { mutableStateOf(false) }
+                var showCreateTimer by remember { mutableStateOf(false) }
 
                 val showPermissionPrompt =
                     !uiState.calendarPermissionGranted && !uiState.settings.calendarPermissionRequested
@@ -110,7 +126,8 @@ class MainActivity : ComponentActivity() {
                                 permissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                             },
                             onWeatherCityChange = viewModel::setWeatherCity,
-                            onWeatherUpdateIntervalChange = viewModel::setWeatherUpdateInterval
+                            onWeatherUpdateIntervalChange = viewModel::setWeatherUpdateInterval,
+                            onOrientationModeChange = viewModel::setOrientationMode
                         )
                     }
 
@@ -121,16 +138,32 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    showCreateTimer -> {
+                        CreateTimerScreen(
+                            onBack = { showCreateTimer = false },
+                            onStart = { minutes ->
+                                viewModel.startTimer(minutes)
+                                showCreateTimer = false
+                            }
+                        )
+                    }
+
                     else -> {
                         Dashboard(
                             state = uiState.deviceState,
                             todayEvents = uiState.todayEvents,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
                             weather = uiState.weather,
+                            timer = uiState.timer,
                             onInteraction = { viewModel.onInteraction() },
                             onOpenSettings = { showSettings = true },
                             onOpenAgenda = { showAgenda = true },
-                            onRefreshWeather = { viewModel.refreshWeatherManually() }
+                            onRefreshWeather = { viewModel.refreshWeatherManually() },
+                            onCreateTimer = { showCreateTimer = true },
+                            onPauseTimer = { viewModel.pauseTimer() },
+                            onResumeTimer = { viewModel.resumeTimer() },
+                            onCancelTimer = { viewModel.cancelTimer() },
+                            onDismissTimer = { viewModel.dismissTimer() }
                         )
                     }
                 }

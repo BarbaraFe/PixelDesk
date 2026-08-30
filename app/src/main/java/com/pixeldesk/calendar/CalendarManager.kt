@@ -32,7 +32,7 @@ class CalendarManager(private val context: Context) {
             CalendarContract.Instances.END,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
-            "deleted"
+            CalendarContract.Instances.DELETED
         )
 
         val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
@@ -55,7 +55,7 @@ class CalendarManager(private val context: Context) {
             val endIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
             val allDayIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
             val calNameIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_DISPLAY_NAME)
-            val deletedIdx = cursor.getColumnIndexOrThrow("deleted")
+            val deletedIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DELETED)
 
             while (cursor.moveToNext()) {
                 // Eventos excluídos não devem aparecer (requisito 24).
