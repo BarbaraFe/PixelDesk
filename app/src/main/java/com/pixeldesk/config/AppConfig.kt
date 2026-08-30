@@ -13,7 +13,7 @@ object AppConfig {
     /** Nome exibido na tela principal. O nome do pacote/app Android continua em strings.xml. */
     const val APP_NAME = "PIXELDESK"
 
-    const val VERSION = "0.4"
+    const val VERSION = "0.5"
 
     // ---- Valores padrão (idênticos aos fixos da 0.1) ----
     const val DEFAULT_ACTIVE_BRIGHTNESS = 1.0f
@@ -54,4 +54,14 @@ object AppConfig {
         60 * 60_000L,
         120 * 60_000L
     )
+
+    // ---- Novidade da 0.5: timer ----
+    /** Valor inicial mostrado na tela de criação de timer. */
+    const val DEFAULT_TIMER_MINUTES = 25
+
+    /** Opções de seleção rápida (em minutos) na tela de criação de timer. */
+    val TIMER_QUICK_PRESETS_MINUTES = listOf(5, 10, 15, 25, 30, 45, 60)
+
+    const val MIN_TIMER_MINUTES = 1
+    const val MAX_TIMER_MINUTES = 180
 }

@@ -2,183 +2,150 @@
 
 > Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto").
 
-**Versão atual: 0.4**
+**Versão atual: 0.5**
 
 ## 1. O que é
 
 PixelDesk transforma um Samsung Galaxy A11 antigo (sem chip, só no Wi-Fi) em um pequeno
-**smart display de mesa**: um painel sempre ligado com relógio, data, agenda do dia,
-clima e controle de brilho — e, no futuro, timer, Spotify e integração com o Gemini.
+**smart display de mesa**: relógio, data, agenda do dia, clima, timer e controle de
+brilho — agora com layouts dedicados para retrato e paisagem.
 
 O app **não** implementa um assistente de voz próprio — o Gemini continua sendo o
-assistente do Android. O PixelDesk é a interface visual e o controlador de comportamento
-da tela.
+assistente do Android.
 
-## 2. Objetivo
+## 2. O que mudou da 0.4 para a 0.5
 
-Ter um dispositivo dedicado de mesa, com aparência de e-reader/terminal retrô/relógio
-digital antigo, confortável para ficar ligado e visível por várias horas — funcionando
-como painel de compromissos e clima.
+Tudo que a 0.4 já fazia continua funcionando sem alteração: clima, calendário, próximo
+compromisso, agenda do dia, contagem regressiva, brilho, modo noturno, tempo de repouso,
+persistência, tela sempre ligada. **Nada foi reescrito.**
 
-## 3. Fonte dos dados
+Duas novidades grandes:
 
-**Calendário**: o PixelDesk lê o calendário já sincronizado no aparelho pelo **Calendar
-Provider do Android** — não acessa a conta Google diretamente nem usa uma API própria do
-Google Calendar.
+### Orientação de tela
+- Configurável em **AUTOMÁTICA / VERTICAL / HORIZONTAL** (Configurações → ORIENTAÇÃO).
+- **Layout paisagem dedicado** — não é o layout retrato rotacionado. Estrutura em duas
+  linhas: relógio/data no topo, depois (clima | próximo compromisso) e (agenda do dia |
+  timer), aproveitando a largura para mostrar mais informação de uma vez (inclusive a
+  lista da agenda do dia, que no retrato continua sendo uma tela separada).
+- Girar o aparelho no modo AUTOMÁTICO reorganiza a interface sem recriar a Activity
+  (usamos `configChanges` no manifest + `LocalConfiguration` no Compose), então não há
+  flicker nem perda de estado.
 
-**Clima**: usa a API pública da **[Open-Meteo](https://open-meteo.com)**.
+### Timer completo
+- Criação por uma tela dedicada: ajuste fino (−/+ de 5 em 5 min) ou seleção rápida
+  (5/10/15/25/30/45/60 min) — sem teclado numérico.
+- Pausar, continuar, cancelar — cada ação com efeito imediato.
+- Ao chegar a zero: overlay "TIMER FINALIZADO" que só some quando a usuária toca em
+  DISPENSAR (nunca desaparece sozinho).
+- **Persistência correta**: o que é salvo é o horário final esperado (timestamp
+  absoluto), não um contador. Fechar o app com 25:00 rodando e reabrir 8 minutos depois
+  mostra corretamente 17:00 — o tempo é sempre recalculado a partir do relógio real do
+  aparelho, nunca "perdido" ou "congelado" por engano.
+- Aparece nos dois layouts e também no modo REPOUSO (versão mínima, só o número).
 
-```
-Cidade configurada (ex.: "Contagem, MG")
-        ↓ geocodificação (uma vez, cacheada)
-Coordenadas
-        ↓ consulta de clima (a cada 30 min, por padrão)
-Temperatura, condição, mín/máx do dia
-```
-
-Por que Open-Meteo: é gratuita, **sem chave de API, sem cadastro, sem cartão de
-crédito**, com limite de 10.000 chamadas/dia para uso não comercial — muito acima do que
-o PixelDesk precisa com atualização a cada 30 minutos (menos de 50 chamadas/dia). Não há
-nenhum segredo para gerenciar ou vazar, e nenhum backend próprio é necessário. Os dados
-seguem a licença CC BY 4.0 (é preciso creditar a fonte — feito aqui, e também poderia
-constar em uma futura tela "Sobre").
-
-Limitação conhecida: é uma API de modelo meteorológico (não estações de observação
-validadas), sem SLA formal no plano gratuito. Para um painel de mesa pessoal, isso é
-mais do que suficiente.
-
-## 4. O que mudou da 0.3 para a 0.4
-
-Tudo que a 0.3 já fazia continua funcionando sem alteração: calendário, próximo
-compromisso, agenda do dia, contagem regressiva, brilho ativo/repouso, modo noturno,
-tempo de repouso, persistência, tela sempre ligada. **Nada foi reescrito** — o clima foi
-encaixado como um terceiro bloco no dashboard, seguindo a prioridade visual pedida:
-1º horário, 2º próximo compromisso, 3º clima.
-
-Novidades:
-
-- **Bloco de clima** no modo ATIVO: temperatura, condição, mín/máx do dia, sensação
-  térmica (quando disponível), horário da última atualização.
-- **Ícone de clima em pixel art** (grade 8×8 desenhada em Canvas) — nada de emoji.
-- **Atualização manual**: tocar no bloco de clima atualiza na hora; fica desabilitado
-  enquanto uma atualização já está em andamento.
-- **Cache local**: o último clima válido é salvo e reaparece (com aviso "SEM CONEXÃO")
-  se a internet cair — o dashboard nunca fica sem nada.
-- **Estados dedicados**: carregando, local não configurado, indisponível (sem cache).
-- **Modo repouso** ganhou uma versão mínima do clima (só temperatura + condição).
-- **Configurações** ganharam a seção CLIMA (cidade + intervalo de atualização) e as
-  seções existentes foram organizadas sob os cabeçalhos DISPLAY / CLIMA / CALENDÁRIO.
-
-## 5. Localização — decisão de privacidade
-
-O PixelDesk usa **cidade configurada manualmente**, não a localização do aparelho.
-Nenhuma permissão de localização é solicitada — nem aproximada, nem precisa. É a opção
-mais simples e mais privada: zero GPS, zero rastreamento, e o comportamento é 100%
-previsível (o clima mostrado é sempre o da cidade que você digitou).
-
-## 6. Arquitetura
+## 3. Arquitetura
 
 ```
-MainActivity              → Window/BrightnessController + launcher de permissão + navegação
+MainActivity              → Window/BrightnessController + launcher de permissão +
+                             orientação reativa (novo) + navegação
     ↓
-ui/PixelDeskViewModel       → une IdleController + UserPreferences + CalendarRepository + WeatherRepository
-ui/Dashboard.kt               → relógio, data, agenda e clima (modo ATIVO e REPOUSO)
-ui/WeatherIcon.kt                → ícone de clima em pixel art (novo na 0.4)
-ui/SettingsScreen.kt              → configurações (+ seção CLIMA na 0.4)
-ui/AgendaScreen.kt / PermissionScreen.kt → preservados da 0.3, sem alteração
-ui/theme/, ui/RetroSlider.kt              → preservados
+ui/PixelDeskViewModel       → une IdleController + UserPreferences + CalendarRepository +
+                               WeatherRepository + TimerRepository (novo)
+ui/Dashboard.kt                → roteador: decide layout (retrato/paisagem) via
+                                  LocalConfiguration + desenha o que é comum aos dois
+                                  (textura, engrenagem, overlay de timer finalizado)
+ui/DashboardSections.kt           → blocos reutilizados pelos dois layouts: CalendarSection,
+                                     WeatherSection (preservados da 0.3/0.4), TimerSection e
+                                     TimerFinishedOverlay (novos)
+ui/DashboardPortrait.kt              → layout retrato (essencialmente o da 0.4 + timer)
+ui/DashboardLandscape.kt                → layout paisagem, pensado para a largura (novo)
+ui/CreateTimerScreen.kt                    → tela de criação de timer (nova)
+ui/SettingsScreen.kt                          → configurações (+ seção ORIENTAÇÃO)
+ui/AgendaScreen.kt / PermissionScreen.kt         → preservados da 0.3, sem alteração
+ui/theme/, ui/RetroSlider.kt, ui/WeatherIcon.kt     → preservados
 
-brightness/BrightnessController → brilho na Window (preservado, sem alteração)
-idle/IdleController               → estado ATIVO/REPOUSO (preservado, sem alteração)
-clock/ClockState                    → hora/data (preservado, sem alteração)
-state/DeviceState                     → enum ATIVO / REPOUSO (preservado)
-config/AppConfig                       → valores padrão e limites (+ defaults de clima)
+brightness/, idle/, clock/, state/, calendar/, weather/  → preservados, sem nenhuma
+                                                            alteração nesta versão
 
-settings/UserSettings    → +cidade, +coordenadas resolvidas, +intervalo de atualização
-settings/UserPreferences   → persistência via DataStore (preservado + campos novos)
-settings/NightMode           → preservado, sem alteração
+settings/OrientationMode  → enum AUTO/PORTRAIT/LANDSCAPE (novo)
+settings/UserSettings       → +orientationMode
+settings/UserPreferences      → persistência via DataStore (preservado + 1 campo novo)
 
-calendar/                → preservado da 0.3, sem nenhuma alteração nesta versão
-
-weather/WeatherCondition   → mapeia código WMO da API para rótulo em português (novo)
-weather/WeatherData          → modelo próprio de clima (novo)
-weather/WeatherService         → chamadas HTTP cruas à Open-Meteo, sem lib nova (novo)
-weather/WeatherCache             → DataStore próprio, só o último clima válido (novo)
-weather/WeatherRepository          → único ponto de acesso ao clima para o resto do app (novo)
-weather/WeatherUiState               → estado pronto para a UI (novo)
-weather/WeatherFormat                  → formatação pura, testável (novo)
+timer/TimerStatus     → enum IDLE/RUNNING/PAUSED/FINISHED/CANCELED (novo)
+timer/DeskTimer          → modelo do timer (novo)
+timer/TimerController        → lógica pura de transição de estados — sem Android, sem
+                                coroutines, testável em JVM puro (novo)
+timer/TimerRepository           → persistência via DataStore próprio (novo)
+timer/TimerFormat                  → formatação MM:SS pura (novo)
 ```
 
-A UI nunca fala com `HttpURLConnection`/`WeatherCache` diretamente — só com
-`WeatherRepository`. O código do clima nunca importa nada de `calendar/` (requisito 24:
-"o ContentResolver do calendário não deve ser misturado com o código do clima").
+`TimerController` segue o mesmo princípio de `AgendaState`/`NightMode`: lógica de negócio
+pura, sem depender de Android, fácil de testar isoladamente.
 
-## 7. Sem dependências novas
+## 4. Como a persistência do timer funciona de verdade
 
-Todo o clima foi implementado com o que já vinha na plataforma Android: `java.net.HttpURLConnection`
-para as chamadas HTTP e `org.json` para o parsing — nenhuma biblioteca nova (Retrofit,
-OkHttp, Gson, etc.) foi adicionada ao `build.gradle.kts`.
+O ponto crítico do timer é nunca "perder tempo" quando o app é fechado. A solução:
 
-## 8. Permissões e privacidade
+```
+Iniciar timer de 25 min às 14:00
+        ↓
+Salva: status=RUNNING, endTimeMillis=14:25 (horário absoluto, não "25:00")
+        ↓
+App fechado às 14:02
+        ↓
+App reaberto às 14:10
+        ↓
+TimerController.tick(timer, agora=14:10) → remaining = 14:25 - 14:10 = 15:00
+```
 
-Duas permissões novas, ambas **normais** (concedidas na instalação, sem diálogo em
-runtime):
+Nunca persistimos "só o contador". Quando PAUSADO, o `remainingMillis` congelado é que
+vira a fonte de verdade (e `endTimeMillis` é limpo) — só volta a usar horário absoluto
+ao continuar.
 
-- `INTERNET`: para consultar a Open-Meteo.
-- `ACCESS_NETWORK_STATE`: só para checar se há conexão antes de tentar a chamada de
-  rede — evita esperar um timeout à toa quando o Wi-Fi está desligado.
+A cada segundo, um único loop (nunca vários concorrentes) recalcula o tempo restante em
+memória para atualizar a tela; só grava no DataStore quando o status muda de verdade
+(início, pausa, retomada, cancelamento, ou chegada a zero) — não a cada segundo.
 
-Nenhuma permissão de localização é pedida. O clima nunca:
-- rastreia localização continuamente (não há GPS envolvido);
-- envia a cidade configurada para um servidor próprio (só para a Open-Meteo, como parte
-  da própria consulta de clima);
-- guarda histórico de localização — só a cidade atual e as coordenadas já resolvidas
-  para ela.
+## 5. Orientação — decisão técnica
 
-## 9. Frequência de atualização
+O manifest declara `android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"`,
+então girar o aparelho **não recria a Activity** (nada de flicker, brilho não "pisca").
+O Compose recompõe sozinho a árvore certa assim que `LocalConfiguration` muda. A
+`MainActivity` aplica a orientação escolhida via `requestedOrientation` (API do Android)
+sempre que a configuração salva muda.
 
-O clima **nunca** é consultado a cada segundo (isso é proibido pelo requisito 5). Ele é
-atualizado:
-- ao abrir o app;
-- quando o app volta ao foreground;
-- a cada intervalo configurado (padrão: 30 minutos; opções: 15min/30min/1h/2h);
-- quando a cidade configurada muda;
-- manualmente, ao tocar no bloco de clima.
-
-A geocodificação (nome da cidade → coordenadas) só acontece uma vez por cidade — as
-coordenadas resolvidas ficam salvas nas preferências, então atualizações periódicas
-fazem só uma chamada HTTP (a de clima), não duas.
-
-## 10. Requisitos
+## 6. Requisitos
 
 - Conta GitHub.
 - Acesso a [GitHub Codespaces](https://github.com/features/codespaces) (ou outro
   ambiente Linux em nuvem com Java 17 instalado/instalável).
-- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado, e conectado
-  ao Wi-Fi para o clima funcionar (fora do Wi-Fi, o último clima em cache continua
-  aparecendo).
+- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado.
 
-## 11. Renomear o projeto
+## 7. Renomear o projeto
 
 Continua igual: edite `AppConfig.APP_NAME` e `strings.xml` → `app_name`.
 
-## 12. Como configurar o clima
+## 8. Como usar o timer
 
-1. Abra **⚙ Configurações**.
-2. Em **CLIMA → LOCAL**, digite a cidade (ex.: "Contagem, MG" ou "São Paulo") e toque em
-   "concluído" no teclado para confirmar.
-3. Em **CLIMA → ATUALIZAÇÃO**, toque para alternar entre os intervalos disponíveis.
-4. Volte ao dashboard — o clima é buscado automaticamente assim que a cidade é salva.
+1. No dashboard (modo ATIVO), toque em **+ TIMER**.
+2. Ajuste os minutos com **−**/**+** ou toque em um dos presets rápidos.
+3. Toque em **INICIAR**.
+4. No dashboard, toque em **❚❚ PAUSAR** para congelar, **▶ CONTINUAR** para retomar, ou
+   **✕ CANCELAR** para descartar.
+5. Ao chegar a zero, toque em **DISPENSAR** para limpar o timer finalizado.
 
-Para atualizar na hora, toque no bloco de clima no dashboard.
+## 9. Como configurar a orientação
 
-## 13. Como abrir o projeto (sem notebook, via Codespaces)
+Abra **⚙ Configurações → ORIENTAÇÃO** e escolha AUTOMÁTICA, VERTICAL ou HORIZONTAL. A
+mudança é aplicada na hora, sem precisar reabrir o app.
+
+## 10. Como abrir o projeto (sem notebook, via Codespaces)
 
 1. Crie (ou reutilize) um repositório no GitHub com este código.
 2. No repositório, clique em **Code → Codespaces → Create codespace on main**.
 3. Aguarde o Codespace abrir (ambiente Ubuntu com VS Code no navegador).
 
-## 14. Configurar o ambiente dentro do Codespace
+## 11. Configurar o ambiente dentro do Codespace
 
 Se o ambiente ainda não tiver Java/Gradle/Android SDK, rode uma vez:
 
@@ -202,15 +169,14 @@ yes | sdkmanager --licenses
 sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 ```
 
-Se o wrapper (`gradlew`) ainda não existir no projeto, gere-o uma vez (precisa de
-internet, que o Codespace tem):
+Se o wrapper (`gradlew`) ainda não existir no projeto, gere-o uma vez:
 
 ```bash
 cd pixeldesk   # pasta raiz do projeto, onde está settings.gradle.kts
 gradle wrapper --gradle-version 8.4 --distribution-type bin
 ```
 
-## 15. Compilar
+## 12. Compilar
 
 ```bash
 ./gradlew assembleDebug
@@ -222,18 +188,17 @@ O APK de debug é gerado em:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 16. Instalar no Galaxy A11
+## 13. Instalar no Galaxy A11
 
 1. Baixe `app/build/outputs/apk/debug/app-debug.apk` do Codespace.
 2. No A11: **Ajustes → Segurança → Instalar apps desconhecidos** → habilite para o app
    usado para abrir o APK.
 3. Abra o arquivo baixado e confirme a instalação — a versão anterior é substituída
-   automaticamente; configurações, permissão de calendário e cidade do clima (se já
-   configuradas) continuam valendo.
+   automaticamente; configurações e timer em andamento (se houver) são preservados.
 
-## 17. Como testar
+## 14. Como testar
 
-Testes unitários (lógica de clima, agenda, idle, brilho — sem emulador):
+Testes unitários (lógica de timer, agenda, idle, brilho, clima — sem emulador):
 
 ```bash
 ./gradlew test
@@ -245,65 +210,58 @@ Testes instrumentados (UI e persistência real; precisam de emulador/dispositivo
 ./gradlew connectedAndroidTest
 ```
 
-Cobertura adicionada na 0.4 (requisito 30):
+Cobertura adicionada na 0.5:
 
-- `WeatherConditionTest`: cada código WMO mapeia para a condição certa (ex.: código 3 →
-  NUBLADO).
-- `WeatherFormatTest`: `23.4` vira `"23°C"`; formatação de "há quanto tempo" (cache).
-- `WeatherCacheTest` (instrumentado): clima salvo é lido de volta; persiste entre
-  instâncias diferentes (equivalente a fechar/reabrir o app); campos opcionais nulos são
-  preservados.
-- `DashboardUiTest`: os quatro estados do bloco de clima (carregando, não configurado,
-  indisponível, pronto) aparecem corretamente; toque atualiza; bloco fica desabilitado
-  durante o carregamento.
-- `SettingsScreenUiTest`: cidade e intervalo configurados aparecem na tela; tocar no
-  intervalo avança para a próxima opção.
+- `TimerControllerTest`: criação, contagem 25:00→24:59→24:58, pausar preserva o tempo
+  restante, continuar retoma exatamente de onde parou, cancelar volta para IDLE, chegar a
+  zero finaliza, **restaurar depois do app fechado calcula o tempo certo** (25min
+  iniciado, reaberto 8min depois → 17:00 restantes).
+- `TimerFormatTest`: formatação MM:SS, incluindo duração acima de 1h.
+- `TimerRepositoryTest` (instrumentado): timer rodando persiste com o horário final
+  intacto; fechar/reabrir calcula o tempo restante correto; timer pausado persiste o
+  tempo congelado; cancelar e salvar restaura para IDLE.
+- `DashboardUiTest`: botão "+ TIMER" quando ocioso; contagem e controles quando ativo;
+  overlay "TIMER FINALIZADO" com dispensar.
+- `SettingsScreenUiTest`: opção de orientação selecionada aparece corretamente; tocar em
+  "HORIZONTAL" chama o callback certo.
 
-**Nota sobre `WeatherService`/`WeatherRepository`**: assim como `CalendarManager` na 0.3,
-essas classes dependem diretamente do Android (`HttpURLConnection`, `ConnectivityManager`)
-e não têm teste unitário JVM dedicado — o projeto não usa Robolectric/mocking de rede.
-Os caminhos online/offline/erro dessas classes são cobertos pelo checklist manual abaixo.
-
-### Checklist de teste manual no Galaxy A11 (requisito 31)
+### Checklist de teste manual no Galaxy A11
 
 - [ ] Abrir o PixelDesk.
-- [ ] Configurar a cidade em Configurações → CLIMA → LOCAL.
-- [ ] Confirmar que a temperatura aparece.
-- [ ] Confirmar a condição climática (ex.: NUBLADO).
-- [ ] Confirmar a sensação térmica (se a API retornar o dado).
-- [ ] Confirmar mínima/máxima do dia.
-- [ ] Confirmar o horário "ATUALIZADO HH:mm".
-- [ ] Tocar no bloco de clima e confirmar que mostra "ATUALIZANDO..." e depois atualiza.
-- [ ] Desativar o Wi-Fi do aparelho.
-- [ ] Tocar no clima de novo e confirmar que o último clima válido continua aparecendo,
-      com "SEM CONEXÃO".
-- [ ] Reativar o Wi-Fi e confirmar que uma nova atualização funciona normalmente.
-- [ ] Colocar o app em repouso e confirmar a versão reduzida do clima (só temp+condição).
-- [ ] Confirmar que o relógio continua funcionando.
-- [ ] Confirmar que o calendário continua funcionando normalmente.
-- [ ] Provocar um erro no clima (ex.: cidade inválida) e confirmar que o calendário e o
-      relógio **não** são afetados.
-- [ ] Fechar e abrir o aplicativo — confirmar que a cidade configurada persiste.
+- [ ] Criar timer de 1 minuto e confirmar a contagem.
+- [ ] Pausar e confirmar que o valor congela.
+- [ ] Continuar e confirmar que retoma do mesmo ponto.
+- [ ] Cancelar e confirmar que volta ao botão "+ TIMER".
+- [ ] Criar de novo e deixar chegar a zero — confirmar "TIMER FINALIZADO".
+- [ ] Dispensar e confirmar que volta ao estado normal.
+- [ ] Criar timer de 10 minutos, fechar o app, reabrir depois de alguns minutos —
+      confirmar que o tempo restante está correto (não "travado" nem reiniciado).
+- [ ] Configurações → ORIENTAÇÃO → testar VERTICAL, HORIZONTAL e AUTOMÁTICA.
+- [ ] Em AUTOMÁTICA, girar o aparelho fisicamente e confirmar que a tela reorganiza sem
+      travar ou piscar.
+- [ ] Colocar o app em repouso com um timer ativo e confirmar que ele continua visível.
+- [ ] Confirmar que brilho, relógio, calendário e clima continuam funcionando
+      normalmente durante tudo isso.
 
-## 18. Limitações da versão 0.4
+## 15. Limitações da versão 0.5
 
-- Só Celsius nesta versão — a estrutura já separa a formatação (`formatTemperature`) em
-  um único lugar, então adicionar Fahrenheit depois é uma mudança pequena e localizada.
-- Sem seleção de múltiplas cidades ou previsão estendida (só o dia atual).
-- A checagem de conectividade (`ACCESS_NETWORK_STATE`) é uma otimização, não uma garantia
-  — mesmo que ela indique "online" incorretamente, a chamada HTTP real tem timeout de 10s
-  e cai no cache normalmente se falhar.
-- Sem Spotify, e-mail, notificações, Gemini ou timer (vêm em versões futuras).
-- Sem serviço em background: o clima só atualiza com o app aberto em primeiro plano.
+- Um único timer por vez (sem múltiplos timers simultâneos).
+- Sem alarme sonoro nem notificação do sistema quando o timer termina e o app está
+  fechado — o "TIMER FINALIZADO" só aparece quando o app é reaberto (nenhum
+  `BroadcastReceiver`/`AlarmManager` foi adicionado nesta versão, conforme priorizado no
+  pedido: "se isso exigir BroadcastReceiver complexo, não implementar agora").
+- Sem tela dedicada para configurar horário do modo noturno (preservado da 0.2: horário
+  fixo em código).
+- Sem Spotify, e-mail, notificações do sistema, Gemini ou IA (vêm em versões futuras).
 
-## 19. Roadmap
+## 16. Roadmap
 
 | Versão | Recurso |
 |---|---|
 | 0.1 | Relógio, data, brilho ativo/repouso, tela sempre ligada |
 | 0.2 | Configurações (brilho, tempo de repouso, modo noturno) |
 | 0.3 | Calendário: próximo compromisso, agenda do dia, contagem regressiva |
-| 0.4 | Clima: temperatura, condição, cache offline, atualização controlada *(esta versão)* |
-| 0.5 | Timer |
+| 0.4 | Clima: temperatura, condição, cache offline, atualização controlada |
+| 0.5 | Layout responsivo (retrato/paisagem) + timer completo com persistência *(esta versão)* |
 | 0.6 | Spotify ("Now Playing" + controles) |
 | 0.7 / 0.8 | Integração com o Gemini como assistente (sem wake word ou voz própria) |

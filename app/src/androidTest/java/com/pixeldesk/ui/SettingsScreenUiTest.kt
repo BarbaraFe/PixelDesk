@@ -3,6 +3,7 @@ package com.pixeldesk.ui
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserSettings
 import com.pixeldesk.ui.theme.PixelDeskTheme
 import org.junit.Rule
@@ -30,7 +31,10 @@ class SettingsScreenUiTest {
                     onRestBrightnessChange = {},
                     onRestAfterMsChange = {},
                     onNightModeChange = {},
-                    onRequestCalendarPermission = {}
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {}
                 )
             }
         }
@@ -55,7 +59,10 @@ class SettingsScreenUiTest {
                     onRestBrightnessChange = {},
                     onRestAfterMsChange = { novoValor = it },
                     onNightModeChange = {},
-                    onRequestCalendarPermission = {}
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {}
                 )
             }
         }
@@ -80,7 +87,10 @@ class SettingsScreenUiTest {
                     onRestBrightnessChange = {},
                     onRestAfterMsChange = {},
                     onNightModeChange = { novoValor = it },
-                    onRequestCalendarPermission = {}
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {}
                 )
             }
         }
@@ -104,7 +114,10 @@ class SettingsScreenUiTest {
                     onRestBrightnessChange = {},
                     onRestAfterMsChange = {},
                     onNightModeChange = {},
-                    onRequestCalendarPermission = {}
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {}
                 )
             }
         }
@@ -112,5 +125,112 @@ class SettingsScreenUiTest {
         composeTestRule.onNodeWithText("← CONFIGURAÇÕES").performClick()
 
         assert(backCalled) { "onBack deveria ter sido chamado" }
+    }
+
+    @Test
+    fun mostraCidadeEIntervaloDeClimaConfigurados() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(
+                        weatherCity = "Contagem, MG",
+                        weatherUpdateIntervalMs = 30 * 60_000L
+                    ),
+                    calendarPermissionGranted = true,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Contagem, MG").assertExists()
+        composeTestRule.onNodeWithText("30 minutos").assertExists()
+    }
+
+    @Test
+    fun tocarEmAtualizacaoDeClimaAvancaParaProximaOpcao() {
+        var novoValor: Long? = null
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(weatherUpdateIntervalMs = 30 * 60_000L),
+                    calendarPermissionGranted = true,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = { novoValor = it },
+                    onOrientationModeChange = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("30 minutos").performClick()
+
+        // Próxima opção depois de 30min na lista é 60min (1 hora).
+        assert(novoValor == 60 * 60_000L) { "esperado ${60 * 60_000L}, obtido $novoValor" }
+    }
+
+    @Test
+    fun mostraOpcaoDeOrientacaoSelecionada() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(orientationMode = OrientationMode.PORTRAIT),
+                    calendarPermissionGranted = true,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("VERTICAL").assertExists()
+        composeTestRule.onNodeWithText("HORIZONTAL").assertExists()
+        composeTestRule.onNodeWithText("AUTOMÁTICA").assertExists()
+    }
+
+    @Test
+    fun tocarEmHorizontalChamaOnOrientationModeChange() {
+        var novoValor: OrientationMode? = null
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(orientationMode = OrientationMode.AUTO),
+                    calendarPermissionGranted = true,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = { novoValor = it }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("HORIZONTAL").performClick()
+
+        assert(novoValor == OrientationMode.LANDSCAPE) { "esperado LANDSCAPE, obtido $novoValor" }
     }
 }

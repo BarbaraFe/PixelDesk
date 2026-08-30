@@ -23,5 +23,7 @@ data class UserSettings(
     val weatherCity: String = AppConfig.DEFAULT_WEATHER_CITY,
     val weatherLatitude: Double? = null,
     val weatherLongitude: Double? = null,
-    val weatherUpdateIntervalMs: Long = AppConfig.DEFAULT_WEATHER_UPDATE_INTERVAL_MS
+    val weatherUpdateIntervalMs: Long = AppConfig.DEFAULT_WEATHER_UPDATE_INTERVAL_MS,
+    // Novidade da 0.5: orientação de tela configurável.
+    val orientationMode: OrientationMode = OrientationMode.AUTO
 )

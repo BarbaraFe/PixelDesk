@@ -1,13 +1,16 @@
 package com.pixeldesk.ui
 
 import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.state.DeviceState
+import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.ui.theme.PixelDeskTheme
+import com.pixeldesk.weather.WeatherUiState
 import org.junit.Rule
 import org.junit.Test
 
@@ -35,7 +38,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = {},
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -55,7 +66,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = false,
                     onInteraction = {},
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -74,7 +93,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = {},
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -92,7 +119,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = {},
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -113,7 +148,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = {},
                     onOpenSettings = {},
-                    onOpenAgenda = { agendaOpened = true }
+                    onOpenAgenda = { agendaOpened = true },
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -135,7 +178,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = { interactionCount++ },
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -158,7 +209,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = { interactionCount++ },
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -182,7 +241,15 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = {},
                     onOpenSettings = { settingsOpened = true },
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
@@ -202,12 +269,323 @@ class DashboardUiTest {
                     calendarPermissionGranted = true,
                     onInteraction = {},
                     onOpenSettings = {},
-                    onOpenAgenda = {}
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
                 )
             }
         }
 
         // No repouso a interface é minimalista: a engrenagem não deve aparecer.
         composeTestRule.onNodeWithText("⚙").assertDoesNotExist()
+    }
+
+    @Test
+    fun climaCarregandoMostraTextoDeCarregamento() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.Loading,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("CARREGANDO...").assertExists()
+    }
+
+    @Test
+    fun climaIndisponivelMostraMensagemDeErro() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.Unavailable,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("NÃO FOI POSSÍVEL ATUALIZAR").assertExists()
+    }
+
+    @Test
+    fun climaProntoMostraTemperaturaECondicao() {
+        val data = com.pixeldesk.weather.WeatherData(
+            temperature = 23.4,
+            feelsLike = 24.0,
+            minTemperature = 17.0,
+            maxTemperature = 26.0,
+            condition = com.pixeldesk.weather.WeatherCondition.CLOUDY,
+            locationLabel = "Contagem, MG",
+            updatedAt = System.currentTimeMillis()
+        )
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.Ready(data, isStale = false),
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("23°C").assertExists()
+        composeTestRule.onNodeWithText("NUBLADO").assertExists()
+        composeTestRule.onNodeWithText("SENS. 24°C").assertExists()
+    }
+
+    @Test
+    fun tocarNoBlocoDeClimaChamaOnRefreshWeather() {
+        var refreshed = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.Unavailable,
+                    onRefreshWeather = { refreshed = true },
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("NÃO FOI POSSÍVEL ATUALIZAR").performClick()
+
+        assert(refreshed) { "onRefreshWeather deveria ter sido chamado ao tocar no bloco de clima" }
+    }
+
+    @Test
+    fun climaCarregandoNaoPermiteNovoToque() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.Loading,
+                    onRefreshWeather = { },
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        // O bloco fica desabilitado durante o carregamento — não apenas "ignora" o
+        // toque, ele deixa de ser clicável de fato (requisito 6).
+        composeTestRule.onNodeWithText("CARREGANDO...").assertIsNotEnabled()
+    }
+
+    @Test
+    fun semTimerAtivoMostraBotaoDeCriar() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("+ TIMER").assertExists()
+    }
+
+    @Test
+    fun tocarEmMaisTimerChamaOnCreateTimer() {
+        var createTapped = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = { createTapped = true },
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("+ TIMER").performClick()
+
+        assert(createTapped) { "onCreateTimer deveria ter sido chamado" }
+    }
+
+    @Test
+    fun timerRodandoMostraContagemEControles() {
+        val runningTimer = com.pixeldesk.timer.TimerController.start(
+            durationMillis = 25 * 60_000L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = runningTimer,
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("25:00").assertExists()
+        composeTestRule.onNodeWithText("❚❚ PAUSAR").assertExists()
+        composeTestRule.onNodeWithText("✕ CANCELAR").assertExists()
+    }
+
+    @Test
+    fun tocarEmPausarChamaOnPauseTimer() {
+        var paused = false
+        val runningTimer = com.pixeldesk.timer.TimerController.start(
+            durationMillis = 10 * 60_000L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = runningTimer,
+                    onCreateTimer = {},
+                    onPauseTimer = { paused = true },
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("❚❚ PAUSAR").performClick()
+
+        assert(paused) { "onPauseTimer deveria ter sido chamado" }
+    }
+
+    @Test
+    fun timerFinalizadoMostraOverlayComDispensar() {
+        val finishedTimer = com.pixeldesk.timer.DeskTimer(status = com.pixeldesk.timer.TimerStatus.FINISHED)
+        var dismissed = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = finishedTimer,
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = { dismissed = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("TIMER FINALIZADO").assertExists()
+        composeTestRule.onNodeWithText("DISPENSAR").performClick()
+
+        assert(dismissed) { "onDismissTimer deveria ter sido chamado" }
     }
 }
