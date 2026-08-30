@@ -35,6 +35,7 @@ class UserPreferences(private val context: Context) {
         val WEATHER_LATITUDE = doublePreferencesKey("weather_latitude")
         val WEATHER_LONGITUDE = doublePreferencesKey("weather_longitude")
         val WEATHER_UPDATE_INTERVAL_MS = longPreferencesKey("weather_update_interval_ms")
+        val ORIENTATION_MODE = stringPreferencesKey("orientation_mode")
     }
 
     /** Emite a configuração atual sempre que algo muda; começa com os defaults da 0.1. */
@@ -48,7 +49,10 @@ class UserPreferences(private val context: Context) {
             weatherCity = prefs[Keys.WEATHER_CITY] ?: AppConfig.DEFAULT_WEATHER_CITY,
             weatherLatitude = prefs[Keys.WEATHER_LATITUDE],
             weatherLongitude = prefs[Keys.WEATHER_LONGITUDE],
-            weatherUpdateIntervalMs = prefs[Keys.WEATHER_UPDATE_INTERVAL_MS] ?: AppConfig.DEFAULT_WEATHER_UPDATE_INTERVAL_MS
+            weatherUpdateIntervalMs = prefs[Keys.WEATHER_UPDATE_INTERVAL_MS] ?: AppConfig.DEFAULT_WEATHER_UPDATE_INTERVAL_MS,
+            orientationMode = runCatching {
+                OrientationMode.valueOf(prefs[Keys.ORIENTATION_MODE] ?: OrientationMode.AUTO.name)
+            }.getOrDefault(OrientationMode.AUTO)
         )
     }
 
@@ -97,5 +101,9 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setWeatherUpdateIntervalMs(value: Long) {
         context.dataStore.edit { it[Keys.WEATHER_UPDATE_INTERVAL_MS] = value }
+    }
+
+    suspend fun setOrientationMode(value: OrientationMode) {
+        context.dataStore.edit { it[Keys.ORIENTATION_MODE] = value.name }
     }
 }
