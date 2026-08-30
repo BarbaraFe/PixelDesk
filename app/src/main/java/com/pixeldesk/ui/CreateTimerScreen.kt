@@ -41,9 +41,13 @@ import com.pixeldesk.ui.theme.PixelTextSecondary
 @Composable
 fun CreateTimerScreen(
     onBack: () -> Unit,
-    onStart: (minutes: Int) -> Unit
+    onApply: (durationMs: Long) -> Unit
 ) {
+    var hours by remember { mutableIntStateOf(AppConfig.DEFAULT_TIMER_HOURS) }
     var minutes by remember { mutableIntStateOf(AppConfig.DEFAULT_TIMER_MINUTES) }
+    var seconds by remember { mutableIntStateOf(AppConfig.DEFAULT_TIMER_SECONDS) }
+
+    fun totalMs(): Long = ((hours * 3600L + minutes * 60L + seconds) * 1000L)
 
     Column(
         modifier = Modifier
@@ -64,40 +68,24 @@ fun CreateTimerScreen(
             )
         }
 
-        Spacer(Modifier.height(40.dp))
-
-        Text(
-            text = "MINUTOS",
-            style = MaterialTheme.typography.labelSmall,
-            color = PixelTextSecondary,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(32.dp))
 
         Row(
             modifier = Modifier.align(Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            StepButton(symbol = "−") {
-                minutes = (minutes - 5).coerceAtLeast(AppConfig.MIN_TIMER_MINUTES)
-            }
-
-            Text(
-                text = "$minutes",
-                style = MaterialTheme.typography.displayLarge,
-                color = PixelTextPrimary,
-                modifier = Modifier
-                    .padding(horizontal = 32.dp)
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-            )
-
-            StepButton(symbol = "+") {
-                minutes = (minutes + 5).coerceAtMost(AppConfig.MAX_TIMER_MINUTES)
-            }
+            TimeField(label = "HORAS", value = hours, onChange = {
+                hours = it.coerceIn(AppConfig.MIN_TIMER_HOURS, AppConfig.MAX_TIMER_HOURS)
+            })
+            TimeField(label = "MINUTOS", value = minutes, onChange = {
+                minutes = it.coerceIn(AppConfig.MIN_TIMER_MINUTES, AppConfig.MAX_TIMER_MINUTES)
+            })
+            TimeField(label = "SEGUNDOS", value = seconds, onChange = {
+                seconds = it.coerceIn(AppConfig.MIN_TIMER_SECONDS, AppConfig.MAX_TIMER_SECONDS)
+            })
         }
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(32.dp))
 
         Text(
             text = "SELEÇÃO RÁPIDA",
@@ -113,28 +101,66 @@ fun CreateTimerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.height(160.dp)
         ) {
-            items(AppConfig.TIMER_QUICK_PRESETS_MINUTES) { preset ->
+            items(AppConfig.TIMER_QUICK_PRESETS_MS) { presetMs ->
+                val presetHours = (presetMs / 3_600_000L).toInt()
+                val presetMinutes = ((presetMs % 3_600_000L) / 60_000L).toInt()
+                val presetSeconds = ((presetMs % 60_000L) / 1000L).toInt()
+                val selected = totalMs() == presetMs
                 PresetChip(
-                    minutes = preset,
-                    selected = preset == minutes,
-                    onClick = { minutes = preset }
+                    label = formatPresetLabel(presetHours, presetMinutes, presetSeconds),
+                    selected = selected,
+                    onClick = {
+                        hours = presetHours
+                        minutes = presetMinutes
+                        seconds = presetSeconds
+                    }
                 )
             }
         }
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(32.dp))
 
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .border(width = 1.dp, color = PixelGreen)
-                .clickable { onStart(minutes) }
+                .clickable { onApply(totalMs()) }
                 .padding(horizontal = 40.dp, vertical = 14.dp)
         ) {
-            Text(text = "INICIAR", style = MaterialTheme.typography.bodyLarge, color = PixelGreen)
+            Text(text = "APLICAR", style = MaterialTheme.typography.bodyLarge, color = PixelGreen)
         }
     }
 }
+
+@Composable
+private fun TimeField(label: String, value: Int, onChange: (Int) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton(symbol = "−") { onChange(value - 1) }
+            Text(
+                text = value.toString().padStart(2, '0'),
+                style = MaterialTheme.typography.titleLarge,
+                color = PixelTextPrimary,
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .wrapContentWidth(Alignment.CenterHorizontally)
+            )
+            StepButton(symbol = "+") { onChange(value + 1) }
+        }
+    }
+}
+
+private fun formatPresetLabel(hours: Int, minutes: Int, seconds: Int): String {
+    val parts = buildList {
+        if (hours > 0) add("${hours}h")
+        if (minutes > 0 || hours > 0) add("${minutes}m")
+        if (seconds > 0 || (hours == 0 && minutes == 0)) add("${seconds}s")
+    }
+    return if (parts.isEmpty()) "0s" else parts.joinToString(" ")
+}
+
 
 @Composable
 private fun StepButton(symbol: String, onClick: () -> Unit) {
@@ -149,7 +175,7 @@ private fun StepButton(symbol: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PresetChip(minutes: Int, selected: Boolean, onClick: () -> Unit) {
+private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,7 +185,7 @@ private fun PresetChip(minutes: Int, selected: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "$minutes",
+            text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = if (selected) PixelGreen else PixelTextSecondary
         )

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -342,6 +343,7 @@ fun TimerSection(
     onCreateTimer: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
+    onRestart: () -> Unit = {},
     onCancel: () -> Unit
 ) {
     when (timer.status) {
@@ -366,13 +368,16 @@ fun TimerSection(
                     color = PixelTextPrimary
                 )
                 Spacer(Modifier.height(12.dp))
-                Row {
+                Row(
+                    modifier = Modifier.width(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     TimerActionButton(
-                        text = if (timer.status == TimerStatus.RUNNING) "❚❚ PAUSAR" else "▶ CONTINUAR",
+                        text = if (timer.status == TimerStatus.RUNNING) "PAUSAR" else "CONTINUAR",
                         onClick = { if (timer.status == TimerStatus.RUNNING) onPause() else onResume() }
                     )
-                    Spacer(Modifier.width(12.dp))
-                    TimerActionButton(text = "✕ CANCELAR", onClick = onCancel)
+                    TimerActionButton(text = "REINICIAR", onClick = onRestart)
+                    TimerActionButton(text = "CANCELAR", onClick = onCancel)
                 }
             }
         }
@@ -397,11 +402,14 @@ fun TimerMiniLine(timer: DeskTimer) {
 private fun TimerActionButton(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .border(width = 1.dp, color = PixelBorder)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 2.dp, vertical = 4.dp)
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = PixelTextSecondary
+        )
     }
 }
 

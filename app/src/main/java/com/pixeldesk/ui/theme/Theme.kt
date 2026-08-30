@@ -9,9 +9,9 @@ import androidx.compose.runtime.Composable
 private val PixelDeskColorScheme = darkColorScheme(
     background = PixelBackground,
     surface = PixelBackground,
-    primary = PixelGreen,
+    primary = PixelAmber,
     secondary = PixelTextSecondary,
-    tertiary = PixelYellow,
+    tertiary = PixelAmber,
     onBackground = PixelTextPrimary,
     onSurface = PixelTextPrimary,
     error = PixelRed
