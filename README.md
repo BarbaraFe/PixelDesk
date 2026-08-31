@@ -2,7 +2,7 @@
 
 > Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto").
 
-**Versão atual: 0.5**
+**Versão atual: 0.5.1**
 
 ## 1. O que é
 
