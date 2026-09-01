@@ -20,7 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.pixeldesk.ui.theme.PixelBorder
-import com.pixeldesk.ui.theme.PixelGreen
+import com.pixeldesk.ui.theme.PixelAmber
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
@@ -69,7 +69,7 @@ fun RetroSlider(
                 for (i in 0 until blockCount) {
                     val filled = i < filledBlocks
                     drawRect(
-                        color = if (filled) PixelGreen else PixelBorder,
+                        color = if (filled) PixelAmber else PixelBorder,
                         topLeft = Offset(i * blockWidth + 1.5f, 0f),
                         size = Size((blockWidth - 3f).coerceAtLeast(1f), size.height)
                     )

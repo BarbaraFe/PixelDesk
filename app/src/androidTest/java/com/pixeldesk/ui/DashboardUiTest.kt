@@ -45,6 +45,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -73,6 +74,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -100,6 +102,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -126,6 +129,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -155,6 +159,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -185,6 +190,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -216,6 +222,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -248,6 +255,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -276,6 +284,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -303,6 +312,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -329,6 +339,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -365,6 +376,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -395,6 +407,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -423,6 +436,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -451,13 +465,14 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("+ TIMER").assertExists()
+        composeTestRule.onNodeWithText("DEFINIR TIMER").assertExists()
     }
 
     @Test
@@ -479,13 +494,14 @@ class DashboardUiTest {
                     onCreateTimer = { createTapped = true },
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("+ TIMER").performClick()
+        composeTestRule.onNodeWithText("DEFINIR TIMER").performClick()
 
         assert(createTapped) { "onCreateTimer deveria ter sido chamado" }
     }
@@ -512,6 +528,7 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
@@ -519,7 +536,7 @@ class DashboardUiTest {
         }
 
         composeTestRule.onNodeWithText("25:00").assertExists()
-        composeTestRule.onNodeWithText("❚❚ PAUSAR").assertExists()
+        composeTestRule.onNodeWithText("▶ PAUSAR").assertExists()
         composeTestRule.onNodeWithText("✕ CANCELAR").assertExists()
     }
 
@@ -546,13 +563,14 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = { paused = true },
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("❚❚ PAUSAR").performClick()
+        composeTestRule.onNodeWithText("▶ PAUSAR").performClick()
 
         assert(paused) { "onPauseTimer deveria ter sido chamado" }
     }
@@ -577,15 +595,86 @@ class DashboardUiTest {
                     onCreateTimer = {},
                     onPauseTimer = {},
                     onResumeTimer = {},
+                    onRestartTimer = {},
                     onCancelTimer = {},
                     onDismissTimer = { dismissed = true }
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("TIMER FINALIZADO").assertExists()
+        composeTestRule.onNodeWithText("FINALIZADO").assertExists()
+        composeTestRule.onNodeWithText("00:00").assertExists()
         composeTestRule.onNodeWithText("DISPENSAR").performClick()
 
         assert(dismissed) { "onDismissTimer deveria ter sido chamado" }
+    }
+
+    @Test
+    fun timerRodandoMostraOpcaoDeReiniciar() {
+        val runningTimer = com.pixeldesk.timer.TimerController.start(
+            durationMillis = 10 * 60_000L,
+            nowMillis = System.currentTimeMillis()
+        )
+        var restarted = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = runningTimer,
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = { restarted = true },
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("↻ REINICIAR").performClick()
+
+        assert(restarted) { "onRestartTimer deveria ter sido chamado" }
+    }
+
+    @Test
+    fun timerPausadoMostraContinuarEIndicacaoDePausado() {
+        val running = com.pixeldesk.timer.TimerController.start(
+            durationMillis = 10 * 60_000L,
+            nowMillis = 0L
+        )
+        val paused = com.pixeldesk.timer.TimerController.pause(running, nowMillis = 60_000L)
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = paused,
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("PAUSADO").assertExists()
+        composeTestRule.onNodeWithText("▶ CONTINUAR").assertExists()
     }
 }
