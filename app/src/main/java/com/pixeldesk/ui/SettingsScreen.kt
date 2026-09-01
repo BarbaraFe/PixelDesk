@@ -33,7 +33,7 @@ import com.pixeldesk.config.AppConfig
 import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserSettings
 import com.pixeldesk.ui.theme.PixelBorder
-import com.pixeldesk.ui.theme.PixelGreen
+import com.pixeldesk.ui.theme.PixelAmber
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
@@ -222,13 +222,13 @@ private fun OrientationOption(label: String, selected: Boolean, onClick: () -> U
         Text(
             text = if (selected) "◉" else "○",
             style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) PixelGreen else PixelTextSecondary
+            color = if (selected) PixelAmber else PixelTextSecondary
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) PixelGreen else PixelTextSecondary
+            color = if (selected) PixelAmber else PixelTextSecondary
         )
     }
 }
@@ -238,7 +238,7 @@ private fun SectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelSmall,
-        color = PixelGreen
+        color = PixelAmber
     )
 }
 
@@ -254,7 +254,7 @@ private fun SettingRow(label: String, value: String, onTap: () -> Unit) {
     ) {
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
         Spacer(Modifier.height(6.dp))
-        Text(text = value, style = MaterialTheme.typography.bodyLarge, color = PixelGreen)
+        Text(text = value, style = MaterialTheme.typography.bodyLarge, color = PixelAmber)
     }
 }
 
@@ -275,7 +275,7 @@ private fun WeatherCityField(currentCity: String, onCommit: (String) -> Unit) {
             onValueChange = { text = it },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = PixelTextPrimary),
-            cursorBrush = SolidColor(PixelGreen),
+            cursorBrush = SolidColor(PixelAmber),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
                 onCommit(text.trim())

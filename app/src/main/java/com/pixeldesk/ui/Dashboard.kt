@@ -49,7 +49,7 @@ fun Dashboard(
     onCreateTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onResumeTimer: () -> Unit,
-    onRestartTimer: () -> Unit = {},
+    onRestartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
     onDismissTimer: () -> Unit
 ) {
