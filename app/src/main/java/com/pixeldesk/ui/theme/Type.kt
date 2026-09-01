@@ -20,25 +20,34 @@ val PixelTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 80.sp,
-        letterSpacing = 4.sp
+        fontSize = 88.sp,
+        letterSpacing = 1.sp
+    ),
+    // Segunda maior hierarquia: relógio em telas menores (paisagem) e a contagem do timer.
+    displayMedium = TextStyle(
+        fontFamily = PixelFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 48.sp,
+        letterSpacing = 1.sp
     ),
     titleLarge = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 20.sp,
-        letterSpacing = 6.sp
+        fontSize = 18.sp,
+        letterSpacing = 4.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        letterSpacing = 2.sp
+        fontSize = 14.sp,
+        letterSpacing = 1.sp
     ),
+    // Rótulos "de sistema" (PRÓXIMO, TIMER, CLIMA...): tracking largo, tudo maiúsculo —
+    // é o que dá a sensação de dot-matrix/painel técnico, não de card de app comum.
     labelSmall = TextStyle(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
-        letterSpacing = 4.sp
+        letterSpacing = 3.sp
     )
 )

@@ -53,7 +53,7 @@ fun LandscapeActiveContent(
     onCreateTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onResumeTimer: () -> Unit,
-    onRestartTimer: () -> Unit = {},
+    onRestartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -86,7 +86,8 @@ fun LandscapeActiveContent(
                     weather = weather,
                     nowMillis = nowMillis,
                     onRefresh = onRefreshWeather,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    compact = true
                 )
             }
 

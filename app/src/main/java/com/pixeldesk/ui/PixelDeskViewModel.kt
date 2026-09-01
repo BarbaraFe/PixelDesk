@@ -155,32 +155,36 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Timer (novo na 0.5): lê o estado persistido uma única vez na abertura do app,
-        // recalcula pelo relógio real e depois deixa o loop de segundo continuar sozinho.
-        // Isso evita um ciclo infinito de leitura/escrita criado por re-salvar o mesmo valor
-        // toda vez que o timer recalcula o tempo restante em memória.
+        // Timer: restauração de UMA VEZ ao abrir o app — recalcula pelo relógio real
+        // (é isso que resolve corretamente um timer que ficou "rodando" enquanto o app
+        // estava fechado). Importante: usa first(), não collect(). Um collect() aqui
+        // era o bug da 0.5 — cada tick recalculado tem remainingMillis levemente
+        // diferente do valor salvo, então "recalculated != stored" dava quase sempre
+        // true, disparando um save() -> nova emissão -> collect() de novo -> save() de
+        // novo, em loop infinito, brigando com o loop de segundo abaixo e travando a
+        // contagem visível assim que o timer começava.
         viewModelScope.launch {
             val stored = timerRepository.timer.first()
-            val restored = TimerController.tick(stored, System.currentTimeMillis())
-            persistedTimer = restored
-            if (restored != stored) {
-                timerRepository.save(restored)
+            val recalculated = TimerController.tick(stored, System.currentTimeMillis())
+            persistedTimer = recalculated
+            if (recalculated != stored) {
+                timerRepository.save(recalculated)
             }
-            _uiState.update { it.copy(timer = restored) }
+            _uiState.update { it.copy(timer = recalculated) }
         }
 
-        // Único loop de segundo para o timer (requisito: nunca múltiplos loops
-        // concorrentes). Só faz algo quando há um timer RUNNING; só grava no DataStore
-        // quando ele chega a FINISHED — o restante do tempo, a contagem só existe em
-        // memória, recalculada a cada tick.
+        // Único loop de segundo para o timer (nunca múltiplos loops concorrentes) — é a
+        // ÚNICA fonte contínua de atualização depois da restauração inicial acima. Só
+        // grava no DataStore quando o status muda de verdade (chegada a FINISHED); o
+        // restante do tempo, a contagem existe só em memória.
         viewModelScope.launch {
             while (true) {
                 delay(1_000L)
                 if (persistedTimer.status == TimerStatus.RUNNING) {
                     val recalculated = TimerController.tick(persistedTimer, System.currentTimeMillis())
+                    persistedTimer = recalculated
                     _uiState.update { it.copy(timer = recalculated) }
                     if (recalculated.status == TimerStatus.FINISHED) {
-                        persistedTimer = recalculated
                         timerRepository.save(recalculated)
                     }
                 }
@@ -260,17 +264,19 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         applyTimerTransition { TimerController.tick(persistedTimer, System.currentTimeMillis()) }
     }
 
-    // ---- Timer (novo na 0.5) ----
+    // ---- Timer (0.5 FIX: redesenhado — duração em HORAS/MINUTOS/SEGUNDOS, com REINICIAR) ----
 
+    /**
+     * Aplica a duração escolhida na tela de criação e efetivamente inicia a contagem.
+     * Este é o método que corrige o bug da 0.5: antes, ajustar os valores na tela de
+     * criação não tinha nenhum efeito no timer real — só chamar isto, vindo do botão
+     * APLICAR, é que muda [TimerStatus] para RUNNING de verdade.
+     */
     fun startTimer(durationMillis: Long) {
-        val clampedDuration = durationMillis.coerceIn(AppConfig.MIN_TIMER_MS, AppConfig.MAX_TIMER_MS)
+        val clamped = durationMillis.coerceIn(1_000L, AppConfig.MAX_TIMER_DURATION_MS)
         applyTimerTransition {
-            TimerController.start(durationMillis = clampedDuration, nowMillis = System.currentTimeMillis())
+            TimerController.start(durationMillis = clamped, nowMillis = System.currentTimeMillis())
         }
-    }
-
-    fun startTimer(minutes: Int) {
-        startTimer(minutes * 60_000L)
     }
 
     fun pauseTimer() {
@@ -281,6 +287,7 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         applyTimerTransition { TimerController.resume(persistedTimer, System.currentTimeMillis()) }
     }
 
+    /** Volta a contar do início, com a mesma duração original (novo na 0.5 FIX). */
     fun restartTimer() {
         applyTimerTransition { TimerController.restart(persistedTimer, System.currentTimeMillis()) }
     }
@@ -293,12 +300,18 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         applyTimerTransition { TimerController.dismiss(persistedTimer) }
     }
 
+    /**
+     * Aplica uma transição do timer e a torna visível para a UI de forma síncrona com a
+     * gravação: [persistedTimer] e [_uiState] são atualizados ANTES de chamar
+     * [TimerRepository.save] para não haver nenhuma janela em que a UI mostre um estado
+     * diferente do que está prestes a ser salvo.
+     */
     private fun applyTimerTransition(transition: () -> DeskTimer) {
         viewModelScope.launch {
             val updated = transition()
             persistedTimer = updated
-            timerRepository.save(updated)
             _uiState.update { it.copy(timer = updated) }
+            timerRepository.save(updated)
         }
     }
 
