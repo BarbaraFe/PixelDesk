@@ -27,7 +27,7 @@ import com.pixeldesk.weather.formatTemperature
  * Layout retrato — praticamente idêntico ao da 0.4 (relógio, data, agenda, clima),
  * preservado como estava. A única novidade é o timer: quando ativo, ganha destaque logo
  * após o compromisso (prioridade 3, antes do clima); quando ocioso, aparece só como um
- * botão discreto "+ TIMER" ao final.
+ * botão discreto "DEFINIR TIMER" ao final.
  */
 @Composable
 fun PortraitActiveContent(
@@ -44,7 +44,7 @@ fun PortraitActiveContent(
     onCreateTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onResumeTimer: () -> Unit,
-    onRestartTimer: () -> Unit = {},
+    onRestartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
     modifier: Modifier = Modifier
 ) {

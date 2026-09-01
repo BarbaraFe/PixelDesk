@@ -2,11 +2,11 @@ package com.pixeldesk.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.IntrinsicSize
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -34,13 +34,12 @@ import com.pixeldesk.clock.formatClockTime
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.timer.formatTimerRemaining
+import com.pixeldesk.ui.theme.PixelAmber
 import com.pixeldesk.ui.theme.PixelBackground
 import com.pixeldesk.ui.theme.PixelBorder
-import com.pixeldesk.ui.theme.PixelGreen
 import com.pixeldesk.ui.theme.PixelRed
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
-import com.pixeldesk.ui.theme.PixelYellow
 import com.pixeldesk.weather.WeatherUiState
 import com.pixeldesk.weather.formatElapsedSince
 import com.pixeldesk.weather.formatTemperature
@@ -157,7 +156,7 @@ fun CalendarSection(
                 Text(
                     text = "PRÓXIMO COMPROMISSO",
                     style = MaterialTheme.typography.labelSmall,
-                    color = PixelYellow
+                    color = PixelAmber
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -181,7 +180,7 @@ fun CalendarSection(
                 Text(
                     text = AgendaState.formatCountdown(highlight.event.startTime - nowMillis),
                     style = MaterialTheme.typography.titleLarge,
-                    color = PixelYellow
+                    color = PixelAmber
                 )
             }
 
@@ -189,7 +188,7 @@ fun CalendarSection(
                 Text(
                     text = "EM ANDAMENTO",
                     style = MaterialTheme.typography.labelSmall,
-                    color = PixelGreen
+                    color = PixelAmber
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -221,7 +220,7 @@ fun CalendarSection(
                 Text(
                     text = AgendaState.formatCountdown(highlight.event.endTime - nowMillis),
                     style = MaterialTheme.typography.titleLarge,
-                    color = PixelGreen
+                    color = PixelAmber
                 )
             }
         }
@@ -239,7 +238,11 @@ fun WeatherSection(
     weather: WeatherUiState,
     nowMillis: Long,
     onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    // Landscape tem menos altura disponível por quadrante (3 linhas divididas na tela
+    // toda) do que o retrato — no modo compacto omitimos sensação térmica e "atualizado"
+    // para o bloco sempre caber sem cortar texto (era o bug reportado no print).
+    compact: Boolean = false
 ) {
     val isLoading = weather is WeatherUiState.Loading
 
@@ -285,16 +288,16 @@ fun WeatherSection(
             }
 
             is WeatherUiState.Ready -> {
-                WeatherIcon(condition = weather.data.condition, modifier = Modifier.size(40.dp))
-                Spacer(Modifier.height(8.dp))
-
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = formatTemperature(weather.data.temperature),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = PixelTextPrimary
-                    )
+                if (!compact) {
+                    WeatherIcon(condition = weather.data.condition, modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
+
+                Text(
+                    text = formatTemperature(weather.data.temperature),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = PixelTextPrimary
+                )
                 Text(
                     text = weather.data.condition.label,
                     style = MaterialTheme.typography.bodyLarge,
@@ -302,7 +305,7 @@ fun WeatherSection(
                 )
 
                 if (weather.data.minTemperature != null && weather.data.maxTemperature != null) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
                     Text(
                         text = "${formatTemperature(weather.data.maxTemperature)} / ${formatTemperature(weather.data.minTemperature)}",
                         style = MaterialTheme.typography.bodyLarge,
@@ -310,32 +313,35 @@ fun WeatherSection(
                     )
                 }
 
-                weather.data.feelsLike?.let { feelsLike ->
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "SENS. ${formatTemperature(feelsLike)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PixelTextSecondary
-                    )
-                }
+                if (!compact) {
+                    weather.data.feelsLike?.let { feelsLike ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "SENS. ${formatTemperature(feelsLike)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PixelTextSecondary
+                        )
+                    }
 
-                Spacer(Modifier.height(10.dp))
-                val updatedLabel = if (weather.isStale) {
-                    "ATUALIZADO ${formatElapsedSince(weather.data.updatedAt, nowMillis)} • SEM CONEXÃO"
-                } else {
-                    "ATUALIZADO ${formatClockTime(weather.data.updatedAt)}"
+                    Spacer(Modifier.height(10.dp))
+                    val updatedLabel = if (weather.isStale) {
+                        "ATUALIZADO ${formatElapsedSince(weather.data.updatedAt, nowMillis)} • SEM CONEXÃO"
+                    } else {
+                        "ATUALIZADO ${formatClockTime(weather.data.updatedAt)}"
+                    }
+                    Text(text = updatedLabel, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
                 }
-                Text(text = updatedLabel, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
             }
         }
     }
 }
 
 /**
- * Bloco de timer (novo na 0.5). Quando IDLE, mostra só o botão discreto "+ TIMER" que
- * abre a tela de criação. Quando RUNNING/PAUSED, mostra a contagem e os controles de
- * pausar/continuar/cancelar. O estado FINISHED é tratado à parte, pelo
- * [TimerFinishedOverlay] — este composable não desenha nada nesse caso.
+ * Bloco de timer. Quando IDLE, mostra só o rótulo discreto "DEFINIR TIMER" que abre a
+ * tela de criação. Quando RUNNING/PAUSED, mostra a contagem em destaque (cor âmbar do
+ * sistema) e os controles de pausar/continuar, reiniciar e cancelar — como uma lista de
+ * comandos de texto sublinhado, não botões modernos com caixa. O estado FINISHED é
+ * tratado à parte, pelo [TimerFinishedOverlay] — este composable não desenha nada nesse caso.
  */
 @Composable
 fun TimerSection(
@@ -343,41 +349,42 @@ fun TimerSection(
     onCreateTimer: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
-    onRestart: () -> Unit = {},
+    onRestart: () -> Unit,
     onCancel: () -> Unit
 ) {
     when (timer.status) {
         TimerStatus.IDLE, TimerStatus.CANCELED -> {
-            Box(
-                modifier = Modifier
-                    .border(width = 1.dp, color = PixelBorder)
-                    .clickable { onCreateTimer() }
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Text(text = "+ TIMER", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-            }
+            RetroTextAction(
+                text = "DEFINIR TIMER",
+                color = PixelTextSecondary,
+                onClick = onCreateTimer
+            )
         }
 
         TimerStatus.RUNNING, TimerStatus.PAUSED -> {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = "TIMER", style = MaterialTheme.typography.labelSmall, color = PixelYellow)
+                Text(text = "TIMER", style = MaterialTheme.typography.labelSmall, color = PixelAmber)
+                if (timer.status == TimerStatus.PAUSED) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(text = "PAUSADO", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = formatTimerRemaining(timer.remainingMillis),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = PixelTextPrimary
+                    style = MaterialTheme.typography.displayMedium,
+                    color = if (timer.status == TimerStatus.RUNNING) PixelAmber else PixelTextPrimary
                 )
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.width(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    TimerActionButton(
-                        text = if (timer.status == TimerStatus.RUNNING) "PAUSAR" else "CONTINUAR",
+                Spacer(Modifier.height(16.dp))
+                Row {
+                    RetroTextAction(
+                        text = if (timer.status == TimerStatus.RUNNING) "▶ PAUSAR" else "▶ CONTINUAR",
+                        color = PixelAmber,
                         onClick = { if (timer.status == TimerStatus.RUNNING) onPause() else onResume() }
                     )
-                    TimerActionButton(text = "REINICIAR", onClick = onRestart)
-                    TimerActionButton(text = "CANCELAR", onClick = onCancel)
+                    Spacer(Modifier.width(20.dp))
+                    RetroTextAction(text = "↻ REINICIAR", color = PixelTextSecondary, onClick = onRestart)
+                    Spacer(Modifier.width(20.dp))
+                    RetroTextAction(text = "✕ CANCELAR", color = PixelTextSecondary, onClick = onCancel)
                 }
             }
         }
@@ -398,17 +405,28 @@ fun TimerMiniLine(timer: DeskTimer) {
     }
 }
 
+/**
+ * Comando de texto com uma linha fina embaixo, em vez de um botão com caixa — a
+ * linguagem visual de "ação" do redesign inspirado em Nothing OS/CMF: linhas e
+ * tipografia no lugar de cards. A largura da linha acompanha a largura real do texto
+ * (via IntrinsicSize), sem precisar estimar por contagem de caracteres.
+ */
 @Composable
-private fun TimerActionButton(text: String, onClick: () -> Unit) {
-    Box(
+fun RetroTextAction(text: String, color: Color, onClick: () -> Unit) {
+    Column(
         modifier = Modifier
+            .width(IntrinsicSize.Min)
             .clickable { onClick() }
-            .padding(horizontal = 2.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = PixelTextSecondary
+        Text(text = text, style = MaterialTheme.typography.labelSmall, color = color)
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(color.copy(alpha = 0.5f))
         )
     }
 }
@@ -416,41 +434,43 @@ private fun TimerActionButton(text: String, onClick: () -> Unit) {
 /**
  * Overlay de tela cheia mostrado quando o timer chega a FINISHED, em qualquer layout ou
  * modo (ATIVO/REPOUSO). Só some quando a usuária toca em DISPENSAR — nunca some sozinho.
+ * Redesign: sem painel com borda ao redor — o próprio fundo escurecido e a cor âmbar já
+ * dão o destaque necessário, mantendo a filosofia "sem cards".
  */
 @Composable
 fun TimerFinishedOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PixelBackground.copy(alpha = 0.94f))
+            .background(PixelBackground.copy(alpha = 0.96f))
             .pointerInput(Unit) {
                 // Absorve toques na área de fundo do overlay sem contar como interação
-                // "normal" — só o botão DISPENSAR, abaixo, deve fazer algo.
+                // "normal" — só o comando DISPENSAR, abaixo, deve fazer algo.
                 detectTapGestures { }
             },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .border(width = 1.dp, color = PixelYellow)
-                .padding(horizontal = 32.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "TIMER FINALIZADO",
+                text = "TIMER",
+                style = MaterialTheme.typography.labelSmall,
+                color = PixelTextSecondary
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "00:00",
+                style = MaterialTheme.typography.displayMedium,
+                color = PixelAmber
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "FINALIZADO",
                 style = MaterialTheme.typography.titleLarge,
-                color = PixelYellow,
+                color = PixelAmber,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(24.dp))
-            Box(
-                modifier = Modifier
-                    .border(width = 1.dp, color = PixelBorder)
-                    .clickable { onDismiss() }
-                    .padding(horizontal = 24.dp, vertical = 10.dp)
-            ) {
-                Text(text = "DISPENSAR", style = MaterialTheme.typography.labelSmall, color = PixelTextPrimary)
-            }
+            Spacer(Modifier.height(32.dp))
+            RetroTextAction(text = "DISPENSAR", color = PixelTextPrimary, onClick = onDismiss)
         }
     }
 }

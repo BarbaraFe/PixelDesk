@@ -130,4 +130,57 @@ class TimerControllerTest {
         val idle = DeskTimer()
         assertEquals(idle, TimerController.resume(idle, nowMillis = 0L))
     }
+
+    @Test
+    fun `reiniciar um timer RUNNING volta para a duracao original, rodando`() {
+        val now = 0L
+        val started = TimerController.start(durationMillis = 10 * 60_000L, nowMillis = now, id = 7L)
+        val advanced = TimerController.tick(started, nowMillis = now + 4 * 60_000L) // restam 6min
+
+        val restarted = TimerController.restart(advanced, nowMillis = now + 4 * 60_000L)
+
+        assertEquals(TimerStatus.RUNNING, restarted.status)
+        assertEquals(10 * 60_000L, restarted.remainingMillis)
+        assertEquals(10 * 60_000L, restarted.durationMillis)
+        assertEquals(7L, restarted.id)
+    }
+
+    @Test
+    fun `reiniciar um timer PAUSED tambem volta a rodar do zero`() {
+        val now = 0L
+        val started = TimerController.start(durationMillis = 5 * 60_000L, nowMillis = now)
+        val paused = TimerController.pause(started, nowMillis = now + 2 * 60_000L)
+
+        val restarted = TimerController.restart(paused, nowMillis = now + 3 * 60_000L)
+
+        assertEquals(TimerStatus.RUNNING, restarted.status)
+        assertEquals(5 * 60_000L, restarted.remainingMillis)
+    }
+
+    @Test
+    fun `reiniciar um timer IDLE nao tem efeito`() {
+        val idle = DeskTimer()
+        assertEquals(idle, TimerController.restart(idle, nowMillis = 0L))
+    }
+
+    @Test
+    fun `aplicar duracao definida em horas minutos e segundos inicia corretamente`() {
+        // Simula o fluxo da tela DEFINIR TIMER: 0h 25min 30s -> APLICAR.
+        val totalMillis = (0 * 3_600L + 25 * 60L + 30L) * 1_000L
+        val now = 0L
+
+        val started = TimerController.start(durationMillis = totalMillis, nowMillis = now)
+
+        assertEquals(TimerStatus.RUNNING, started.status)
+        assertEquals("25:30", formatTimerRemaining(started.remainingMillis))
+    }
+
+    @Test
+    fun `aplicar timer com horas conta corretamente`() {
+        // 1h 05min 09s
+        val totalMillis = (1 * 3_600L + 5 * 60L + 9L) * 1_000L
+        val started = TimerController.start(durationMillis = totalMillis, nowMillis = 0L)
+
+        assertEquals("1:05:09", formatTimerRemaining(started.remainingMillis))
+    }
 }

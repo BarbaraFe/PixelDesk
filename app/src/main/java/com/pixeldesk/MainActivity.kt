@@ -141,8 +141,8 @@ class MainActivity : ComponentActivity() {
                     showCreateTimer -> {
                         CreateTimerScreen(
                             onBack = { showCreateTimer = false },
-                            onApply = { totalDurationMs ->
-                                viewModel.startTimer(totalDurationMs)
+                            onApply = { durationMillis ->
+                                viewModel.startTimer(durationMillis)
                                 showCreateTimer = false
                             }
                         )
