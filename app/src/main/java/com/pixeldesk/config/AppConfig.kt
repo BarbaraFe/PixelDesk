@@ -13,7 +13,7 @@ object AppConfig {
     /** Nome exibido na tela principal. O nome do pacote/app Android continua em strings.xml. */
     const val APP_NAME = "PIXELDESK"
 
-    const val VERSION = "0.5.2"
+    const val VERSION = "0.6"
 
     // ---- Valores padrão (idênticos aos fixos da 0.1) ----
     const val DEFAULT_ACTIVE_BRIGHTNESS = 1.0f

@@ -48,6 +48,7 @@ import com.pixeldesk.ui.theme.PixelTextSecondary
 fun SettingsScreen(
     settings: UserSettings,
     calendarPermissionGranted: Boolean,
+    mediaAccessGranted: Boolean,
     onBack: () -> Unit,
     onActiveBrightnessChange: (Float) -> Unit,
     onRestBrightnessChange: (Float) -> Unit,
@@ -56,7 +57,8 @@ fun SettingsScreen(
     onRequestCalendarPermission: () -> Unit,
     onWeatherCityChange: (String) -> Unit,
     onWeatherUpdateIntervalChange: (Long) -> Unit,
-    onOrientationModeChange: (OrientationMode) -> Unit
+    onOrientationModeChange: (OrientationMode) -> Unit,
+    onRequestMediaAccess: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -206,6 +208,18 @@ fun SettingsScreen(
             label = "HORIZONTAL",
             selected = settings.orientationMode == OrientationMode.LANDSCAPE,
             onClick = { onOrientationModeChange(OrientationMode.LANDSCAPE) }
+        )
+
+        Spacer(Modifier.height(36.dp))
+
+        SectionHeader("MÍDIA")
+
+        Spacer(Modifier.height(16.dp))
+
+        SettingRow(
+            label = "ACESSO",
+            value = if (mediaAccessGranted) "PERMITIDO" else "NÃO AUTORIZADO — TOQUE PARA PEDIR",
+            onTap = { if (!mediaAccessGranted) onRequestMediaAccess() }
         )
     }
 }
