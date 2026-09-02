@@ -1,7 +1,9 @@
 package com.pixeldesk.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserSettings
@@ -26,6 +28,7 @@ class SettingsScreenUiTest {
                         nightModeEnabled = false
                     ),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -34,7 +37,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -54,6 +58,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(restAfterMs = 30_000L),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -62,7 +67,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -82,6 +88,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(nightModeEnabled = false),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -90,7 +97,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -109,6 +117,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = { backCalled = true },
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -117,7 +126,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -137,6 +147,7 @@ class SettingsScreenUiTest {
                         weatherUpdateIntervalMs = 30 * 60_000L
                     ),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -145,7 +156,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -163,6 +175,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(weatherUpdateIntervalMs = 30 * 60_000L),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -171,7 +184,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = { novoValor = it },
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -189,6 +203,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(orientationMode = OrientationMode.PORTRAIT),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -197,7 +212,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = {}
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -216,6 +232,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(orientationMode = OrientationMode.AUTO),
                     calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -224,7 +241,8 @@ class SettingsScreenUiTest {
                     onRequestCalendarPermission = {},
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
-                    onOrientationModeChange = { novoValor = it }
+                    onOrientationModeChange = { novoValor = it },
+                    onRequestMediaAccess = {}
                 )
             }
         }
@@ -232,5 +250,62 @@ class SettingsScreenUiTest {
         composeTestRule.onNodeWithText("HORIZONTAL").performClick()
 
         assert(novoValor == OrientationMode.LANDSCAPE) { "esperado LANDSCAPE, obtido $novoValor" }
+    }
+
+    @Test
+    fun mostraAcessoDeMidiaPermitido() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(),
+                    calendarPermissionGranted = true,
+                    mediaAccessGranted = true,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = {}
+                )
+            }
+        }
+
+        // "PERMITIDO" aparece duas vezes quando calendário E mídia estão liberados
+        // (uma linha para cada) — confere a contagem em vez de buscar um nó único.
+        composeTestRule.onAllNodesWithText("PERMITIDO").assertCountEquals(2)
+        composeTestRule.onNodeWithText("MÍDIA").assertExists()
+    }
+
+    @Test
+    fun tocarEmAcessoDeMidiaNaoAutorizadoChamaOnRequestMediaAccess() {
+        var requested = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(),
+                    calendarPermissionGranted = true,
+                    mediaAccessGranted = false,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {},
+                    onRequestMediaAccess = { requested = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("NÃO AUTORIZADO — TOQUE PARA PEDIR").performClick()
+
+        assert(requested) { "onRequestMediaAccess deveria ter sido chamado" }
     }
 }

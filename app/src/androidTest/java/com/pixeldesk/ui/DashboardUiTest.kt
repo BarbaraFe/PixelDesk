@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.state.DeviceState
+import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.ui.theme.PixelDeskTheme
 import com.pixeldesk.weather.WeatherUiState
@@ -47,7 +48,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -76,7 +82,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -104,7 +115,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -131,7 +147,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -161,7 +182,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -192,7 +218,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -224,7 +255,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -257,7 +293,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -286,7 +327,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -314,7 +360,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -341,7 +392,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -378,7 +434,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -409,7 +470,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -438,7 +504,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -467,7 +538,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -496,7 +572,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -530,7 +611,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -565,7 +651,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -597,7 +688,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = { dismissed = true }
+                    onDismissTimer = { dismissed = true },
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -634,7 +730,12 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = { restarted = true },
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
@@ -669,12 +770,209 @@ class DashboardUiTest {
                     onResumeTimer = {},
                     onRestartTimer = {},
                     onCancelTimer = {},
-                    onDismissTimer = {}
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
                 )
             }
         }
 
         composeTestRule.onNodeWithText("PAUSADO").assertExists()
         composeTestRule.onNodeWithText("▶ CONTINUAR").assertExists()
+    }
+
+    @Test
+    fun semMidiaNaoMostraBlocoDeMidia() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+        // Sem mídia ativa (NO_MEDIA), o dashboard não deve mostrar nenhum controle de
+        // mídia — volta à apresentação normal, como pedido no requisito "sem música".
+        composeTestRule.onNodeWithText("▶▶").assertDoesNotExist()
+    }
+
+    @Test
+    fun midiaTocandoMostraTituloArtistaEControles() {
+        val playing = MediaPlaybackState(
+            status = com.pixeldesk.media.MediaPlaybackStatus.PLAYING,
+            title = "TARARARARAM",
+            artist = "ARTISTA",
+            durationMillis = 228_000L,
+            positionMillis = 134_000L,
+            positionUpdatedAtMillis = System.currentTimeMillis()
+        )
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = playing,
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("TARARARARAM").assertExists()
+        composeTestRule.onNodeWithText("ARTISTA").assertExists()
+        composeTestRule.onNodeWithText("▶▶").assertExists()
+        composeTestRule.onNodeWithText("◀◀").assertExists()
+        // Tocando -> o botão central mostra o glifo de pausa, não o de play.
+        composeTestRule.onNodeWithText("Ⅱ").assertExists()
+    }
+
+    @Test
+    fun midiaSemTituloMostraMidiaDesconhecida() {
+        val playing = MediaPlaybackState(
+            status = com.pixeldesk.media.MediaPlaybackStatus.PLAYING,
+            title = null,
+            artist = null
+        )
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = playing,
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("MÍDIA DESCONHECIDA").assertExists()
+    }
+
+    @Test
+    fun tocarEmPlayPauseChamaOnMediaPlayPause() {
+        var toggled = false
+        val playing = MediaPlaybackState(status = com.pixeldesk.media.MediaPlaybackStatus.PLAYING, title = "MÚSICA")
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = playing,
+                    onMediaPlayPause = { toggled = true },
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Ⅱ").performClick()
+
+        assert(toggled) { "onMediaPlayPause deveria ter sido chamado" }
+    }
+
+    @Test
+    fun tocarNoTituloDaMidiaAbreAppDeOrigem() {
+        var opened = false
+        val playing = MediaPlaybackState(status = com.pixeldesk.media.MediaPlaybackStatus.PLAYING, title = "MÚSICA")
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = playing,
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = { opened = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("MÚSICA").performClick()
+
+        assert(opened) { "onOpenMediaSource deveria ter sido chamado ao tocar no título" }
     }
 }
