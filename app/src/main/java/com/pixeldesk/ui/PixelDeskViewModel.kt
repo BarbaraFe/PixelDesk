@@ -1,6 +1,7 @@
 package com.pixeldesk.ui
 
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixeldesk.brightness.BrightnessController
@@ -8,6 +9,8 @@ import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.calendar.CalendarRepository
 import com.pixeldesk.config.AppConfig
 import com.pixeldesk.idle.IdleController
+import com.pixeldesk.media.MediaPlaybackState
+import com.pixeldesk.media.MediaRepository
 import com.pixeldesk.settings.NightMode
 import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserPreferences
@@ -40,18 +43,22 @@ data class PixelDeskUiState(
     // Novidade da 0.4:
     val weather: WeatherUiState = WeatherUiState.Loading,
     // Novidade da 0.5:
-    val timer: DeskTimer = DeskTimer()
+    val timer: DeskTimer = DeskTimer(),
+    // Novidade da 0.6:
+    val media: MediaPlaybackState = MediaPlaybackState(),
+    val mediaAccessGranted: Boolean = false
 )
 
 /**
- * Une as peças que a 0.4 já tinha soltas dentro da MainActivity, mais o timer da 0.5:
+ * Une as peças que a 0.5 já tinha soltas dentro da MainActivity, mais a mídia da 0.6:
  * - [IdleController] → estado ATIVO/REPOUSO (preservado, sem alteração nesta versão).
  * - [BrightnessController] → aplica o brilho na Window (preservado, sem alteração).
- * - [UserPreferences] → configurações persistidas (preservado; ganhou orientationMode).
+ * - [UserPreferences] → configurações persistidas (preservado, sem alteração nesta versão).
  * - [CalendarRepository] → eventos de hoje (preservado, sem alteração nesta versão).
  * - [WeatherRepository] → clima atual (preservado, sem alteração nesta versão).
- * - [TimerRepository] → timer do PixelDesk, com um único loop de segundo (nunca vários
- *   concorrentes) recalculando o tempo restante a partir do horário real do dispositivo.
+ * - [TimerRepository] → timer do PixelDesk (preservado, sem alteração nesta versão).
+ * - [MediaRepository] → sessão de mídia ativa do Android, atualizada por evento
+ *   (MediaController.Callback), nunca por polling.
  */
 class PixelDeskViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -59,6 +66,7 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     private val calendarRepository = CalendarRepository(application)
     private val weatherRepository = WeatherRepository(application)
     private val timerRepository = TimerRepository(application)
+    private val mediaRepository = MediaRepository(application)
 
     private val idleController = IdleController(
         scope = viewModelScope,
@@ -190,6 +198,17 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+
+        // Mídia (novo na 0.6): atualização por evento (MediaController.Callback dentro
+        // do MediaRepository), nunca por polling — este collect só reflete o que o
+        // repositório já calculou, não consulta nada por si mesmo.
+        viewModelScope.launch {
+            mediaRepository.state.collect { media ->
+                _uiState.update { it.copy(media = media) }
+            }
+        }
+        _uiState.update { it.copy(mediaAccessGranted = mediaRepository.hasNotificationAccess()) }
+        mediaRepository.start()
     }
 
     /** Chamado uma vez pela MainActivity, assim que a Window está disponível. */
@@ -248,8 +267,8 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
 
     /**
      * Chamado quando a Activity volta ao foreground. Atualiza calendário e clima
-     * (preservado da 0.3/0.4) e recalcula o timer pelo relógio real — sem depender de
-     * fechar/abrir o app.
+     * (preservado da 0.3/0.4), recalcula o timer pelo relógio real, e reconecta a
+     * observação de mídia — sem depender de fechar/abrir o app.
      */
     fun onResumeFromForeground() {
         calendarPermissionGranted.value = calendarRepository.hasPermission()
@@ -262,7 +281,36 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         applyTimerTransition { TimerController.tick(persistedTimer, System.currentTimeMillis()) }
+
+        val granted = mediaRepository.hasNotificationAccess()
+        _uiState.update { it.copy(mediaAccessGranted = granted) }
+        mediaRepository.start()
     }
+
+    // ---- Mídia (novo na 0.6) ----
+
+    /** PLAY se estiver pausada, PAUSE se estiver tocando — o botão único de play/pause. */
+    fun onMediaPlayPause() {
+        if (_uiState.value.media.isPlaying) mediaRepository.pause() else mediaRepository.play()
+    }
+
+    fun onMediaNext() = mediaRepository.skipToNext()
+
+    fun onMediaPrevious() = mediaRepository.skipToPrevious()
+
+    /** Toque na artwork/título: abre o app de origem da mídia (ex.: Spotify), se houver. */
+    fun openMediaSource() {
+        val intent = mediaRepository.sourceAppLaunchIntent() ?: return
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            getApplication<Application>().startActivity(intent)
+        } catch (e: Exception) {
+            // Sem app instalado para abrir, ou qualquer outra falha — não quebra o dashboard.
+        }
+    }
+
+    /** Abre a tela do sistema onde a usuária concede acesso a notificações (requisito de mídia). */
+    fun requestMediaAccessIntent(): Intent = mediaRepository.notificationAccessSettingsIntent()
 
     // ---- Timer (0.5 FIX: redesenhado — duração em HORAS/MINUTOS/SEGUNDOS, com REINICIAR) ----
 
@@ -352,6 +400,7 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         idleController.stop()
+        mediaRepository.stop()
         super.onCleared()
     }
 

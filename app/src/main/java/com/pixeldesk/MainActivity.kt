@@ -32,11 +32,13 @@ import com.pixeldesk.ui.theme.PixelDeskTheme
 /**
  * Única Activity do PixelDesk.
  *
- * A orquestração de brilho/inatividade/preferências/calendário/clima/timer vive em
+ * A orquestração de brilho/inatividade/preferências/calendário/clima/timer/mídia vive em
  * [PixelDeskViewModel] (sobrevive à recriação da Activity). Esta classe continua com
  * responsabilidades bem pontuais: preparar a Window (tela sempre ligada +
  * BrightnessController — preservado desde a 0.1), registrar o launcher de permissão do
- * calendário, aplicar a orientação configurada (novo na 0.5) e decidir qual tela mostrar.
+ * calendário, aplicar a orientação configurada e decidir qual tela mostrar. O acesso a
+ * mídia (0.6) não usa launcher de permissão — é um acesso especial concedido via
+ * Ajustes do sistema, aberto por [android.content.Intent] direto (ver `requestMediaAccessIntent`).
  */
 class MainActivity : ComponentActivity() {
 
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             settings = uiState.settings,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
+                            mediaAccessGranted = uiState.mediaAccessGranted,
                             onBack = { showSettings = false },
                             onActiveBrightnessChange = viewModel::setActiveBrightness,
                             onRestBrightnessChange = viewModel::setRestBrightness,
@@ -127,7 +130,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onWeatherCityChange = viewModel::setWeatherCity,
                             onWeatherUpdateIntervalChange = viewModel::setWeatherUpdateInterval,
-                            onOrientationModeChange = viewModel::setOrientationMode
+                            onOrientationModeChange = viewModel::setOrientationMode,
+                            onRequestMediaAccess = {
+                                startActivity(viewModel.requestMediaAccessIntent())
+                            }
                         )
                     }
 
@@ -155,6 +161,7 @@ class MainActivity : ComponentActivity() {
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
                             weather = uiState.weather,
                             timer = uiState.timer,
+                            media = uiState.media,
                             onInteraction = { viewModel.onInteraction() },
                             onOpenSettings = { showSettings = true },
                             onOpenAgenda = { showAgenda = true },
@@ -164,7 +171,11 @@ class MainActivity : ComponentActivity() {
                             onResumeTimer = { viewModel.resumeTimer() },
                             onRestartTimer = { viewModel.restartTimer() },
                             onCancelTimer = { viewModel.cancelTimer() },
-                            onDismissTimer = { viewModel.dismissTimer() }
+                            onDismissTimer = { viewModel.dismissTimer() },
+                            onMediaPlayPause = { viewModel.onMediaPlayPause() },
+                            onMediaNext = { viewModel.onMediaNext() },
+                            onMediaPrevious = { viewModel.onMediaPrevious() },
+                            onOpenMediaSource = { viewModel.openMediaSource() }
                         )
                     }
                 }

@@ -19,6 +19,7 @@ import android.content.res.Configuration
 import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.clock.rememberClock
 import com.pixeldesk.clock.rememberNowMillis
+import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.state.DeviceState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
@@ -26,14 +27,14 @@ import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.weather.WeatherUiState
 
 /**
- * Tela principal do PixelDesk: relógio + data + agenda + clima + timer, com layouts
- * dedicados para retrato ([PortraitActiveContent]/[PortraitRestContent]) e paisagem
- * ([LandscapeActiveContent]/[LandscapeRestContent]) — este composable só decide qual
- * usar (via [LocalConfiguration]) e desenha o que é comum aos dois: a textura de fundo,
- * a engrenagem, a detecção de toque, e o overlay de "timer finalizado".
+ * Tela principal do PixelDesk: relógio + data + agenda + clima + timer + mídia, com
+ * layouts dedicados para retrato ([PortraitActiveContent]/[PortraitRestContent]) e
+ * paisagem ([LandscapeActiveContent]/[LandscapeRestContent]) — este composable só decide
+ * qual usar (via [LocalConfiguration]) e desenha o que é comum aos dois: a textura de
+ * fundo, a engrenagem, a detecção de toque, e o overlay de "timer finalizado".
  *
- * Novidade da 0.5: orientação responsiva e timer. Lógica de brilho, inatividade,
- * calendário, clima e timer continua fora daqui.
+ * Novidade da 0.6: mídia (Android MediaSession). Lógica de brilho, inatividade,
+ * calendário, clima, timer e mídia continua fora daqui.
  */
 @Composable
 fun Dashboard(
@@ -42,6 +43,7 @@ fun Dashboard(
     calendarPermissionGranted: Boolean,
     weather: WeatherUiState,
     timer: DeskTimer,
+    media: MediaPlaybackState,
     onInteraction: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAgenda: () -> Unit,
@@ -51,7 +53,11 @@ fun Dashboard(
     onResumeTimer: () -> Unit,
     onRestartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
-    onDismissTimer: () -> Unit
+    onDismissTimer: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaNext: () -> Unit,
+    onMediaPrevious: () -> Unit,
+    onOpenMediaSource: () -> Unit
 ) {
     val clock by rememberClock()
     val nowMillis by rememberNowMillis()
@@ -88,6 +94,7 @@ fun Dashboard(
                     calendarPermissionGranted = calendarPermissionGranted,
                     weather = weather,
                     timer = timer,
+                    media = media,
                     nowMillis = nowMillis,
                     onOpenAgenda = onOpenAgenda,
                     onOpenSettings = onOpenSettings,
@@ -97,6 +104,10 @@ fun Dashboard(
                     onResumeTimer = onResumeTimer,
                     onRestartTimer = onRestartTimer,
                     onCancelTimer = onCancelTimer,
+                    onMediaPlayPause = onMediaPlayPause,
+                    onMediaNext = onMediaNext,
+                    onMediaPrevious = onMediaPrevious,
+                    onOpenMediaSource = onOpenMediaSource,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -107,6 +118,7 @@ fun Dashboard(
                     calendarPermissionGranted = calendarPermissionGranted,
                     weather = weather,
                     timer = timer,
+                    media = media,
                     nowMillis = nowMillis,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -120,6 +132,7 @@ fun Dashboard(
                     calendarPermissionGranted = calendarPermissionGranted,
                     weather = weather,
                     timer = timer,
+                    media = media,
                     nowMillis = nowMillis,
                     onOpenAgenda = onOpenAgenda,
                     onOpenSettings = onOpenSettings,
@@ -129,6 +142,10 @@ fun Dashboard(
                     onResumeTimer = onResumeTimer,
                     onRestartTimer = onRestartTimer,
                     onCancelTimer = onCancelTimer,
+                    onMediaPlayPause = onMediaPlayPause,
+                    onMediaNext = onMediaNext,
+                    onMediaPrevious = onMediaPrevious,
+                    onOpenMediaSource = onOpenMediaSource,
                     modifier = Modifier.align(Alignment.Center)
                 )
 
@@ -139,6 +156,7 @@ fun Dashboard(
                     calendarPermissionGranted = calendarPermissionGranted,
                     weather = weather,
                     timer = timer,
+                    media = media,
                     nowMillis = nowMillis,
                     modifier = Modifier.align(Alignment.Center)
                 )

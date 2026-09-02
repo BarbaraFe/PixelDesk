@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.pixeldesk.calendar.AgendaHighlight
 import com.pixeldesk.calendar.AgendaState
 import com.pixeldesk.calendar.CalendarEvent
+import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.ui.theme.PixelTextPrimary
@@ -24,10 +27,12 @@ import com.pixeldesk.weather.WeatherUiState
 import com.pixeldesk.weather.formatTemperature
 
 /**
- * Layout retrato — praticamente idêntico ao da 0.4 (relógio, data, agenda, clima),
- * preservado como estava. A única novidade é o timer: quando ativo, ganha destaque logo
- * após o compromisso (prioridade 3, antes do clima); quando ocioso, aparece só como um
- * botão discreto "DEFINIR TIMER" ao final.
+ * Layout retrato — relógio, data, agenda, clima, timer (preservados da 0.4/0.5) e agora
+ * mídia (0.6). Hierarquia quando há mídia ativa: relógio > mídia (capa/título/artista/
+ * controles) > compromisso > timer > clima — as demais informações continuam visíveis,
+ * só ficam abaixo (requisito: "não esconder completamente as outras informações"). Como
+ * isso deixa a tela mais alta que a viewport em telas pequenas, a coluna vira rolável só
+ * quando há mídia — sem mídia, o comportamento é idêntico ao da 0.5 (sem rolagem).
  */
 @Composable
 fun PortraitActiveContent(
@@ -37,6 +42,7 @@ fun PortraitActiveContent(
     calendarPermissionGranted: Boolean,
     weather: WeatherUiState,
     timer: DeskTimer,
+    media: MediaPlaybackState,
     nowMillis: Long,
     onOpenAgenda: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -46,13 +52,19 @@ fun PortraitActiveContent(
     onResumeTimer: () -> Unit,
     onRestartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaNext: () -> Unit,
+    onMediaPrevious: () -> Unit,
+    onOpenMediaSource: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val timerActive = timer.status == TimerStatus.RUNNING || timer.status == TimerStatus.PAUSED
+    val scrollModifier = if (media.isAvailable) Modifier.verticalScroll(rememberScrollState()) else Modifier
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(scrollModifier)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -60,9 +72,22 @@ fun PortraitActiveContent(
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = dateLine, style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
 
+        // Prioridade 2 quando há mídia: capa, título, artista, progresso, controles.
+        if (media.isAvailable) {
+            DashboardDivider()
+            MediaSection(
+                media = media,
+                nowMillis = nowMillis,
+                onPlayPause = onMediaPlayPause,
+                onNext = onMediaNext,
+                onPrevious = onMediaPrevious,
+                onOpenSource = onOpenMediaSource
+            )
+        }
+
         DashboardDivider()
 
-        // Prioridade 2: próximo compromisso.
+        // Próximo compromisso.
         CalendarSection(
             events = todayEvents,
             calendarPermissionGranted = calendarPermissionGranted,
@@ -71,7 +96,7 @@ fun PortraitActiveContent(
             onOpenSettings = onOpenSettings
         )
 
-        // Prioridade 3: timer, só quando ativo (fica entre compromisso e clima).
+        // Timer, só quando ativo (fica entre compromisso e clima).
         if (timerActive) {
             DashboardDivider()
             TimerSection(
@@ -86,7 +111,7 @@ fun PortraitActiveContent(
 
         DashboardDivider()
 
-        // Prioridade 3 (sem timer) / 4 (com timer): clima.
+        // Clima.
         WeatherSection(
             weather = weather,
             nowMillis = nowMillis,
@@ -106,6 +131,12 @@ fun PortraitActiveContent(
                 onCancel = onCancelTimer
             )
         }
+
+        // Espaço extra no final quando rolável, para o último elemento não ficar colado
+        // na borda da tela.
+        if (media.isAvailable) {
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -117,6 +148,7 @@ fun PortraitRestContent(
     calendarPermissionGranted: Boolean,
     weather: WeatherUiState,
     timer: DeskTimer,
+    media: MediaPlaybackState,
     nowMillis: Long,
     modifier: Modifier = Modifier
 ) {
@@ -135,6 +167,20 @@ fun PortraitRestContent(
             style = MaterialTheme.typography.bodyLarge,
             color = PixelTextSecondary
         )
+
+        // Mídia reduzida no repouso (capa pequena + título/artista + posição), quando ativa.
+        if (media.isAvailable) {
+            Spacer(modifier = Modifier.height(18.dp))
+            MediaSection(
+                media = media,
+                nowMillis = nowMillis,
+                onPlayPause = {},
+                onNext = {},
+                onPrevious = {},
+                onOpenSource = {},
+                compact = true
+            )
+        }
 
         // Clima reduzido no repouso: só temperatura + condição, sem "atualizado".
         if (weather is WeatherUiState.Ready) {
