@@ -39,6 +39,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Novidade da 0.6, para a integração de mídia. Nenhuma <uses-permission> nova
+            aqui — acesso a notificações não é uma permissão de runtime, é um acesso
+            especial concedido manualmente em Ajustes → Acesso a notificações. Este
+            serviço não lê o conteúdo de nenhuma notificação (nenhum callback é
+            sobrescrito) — só existe para que MediaSessionManager.getActiveSessions()
+            funcione, o mecanismo compatível com qualquer player Android (Spotify,
+            YouTube Music, etc.), sem integração específica com nenhum deles.
+        -->
+        <service
+            android:name=".media.MediaNotificationListenerService"
+            android:label="PixelDesk Media"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

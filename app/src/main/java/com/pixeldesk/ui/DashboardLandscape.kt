@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.pixeldesk.calendar.AgendaHighlight
 import com.pixeldesk.calendar.AgendaState
 import com.pixeldesk.calendar.CalendarEvent
+import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.ui.theme.PixelBorder
@@ -33,10 +34,11 @@ import com.pixeldesk.weather.formatTemperature
 
 /**
  * Layout paisagem — pensado especificamente para a largura, não uma rotação do layout
- * retrato. Estrutura em duas linhas: [relógio/data] no topo, depois duas colunas
- * (clima | próximo compromisso) e, por fim, (agenda do dia | timer). A agenda completa
- * (lista de eventos, não só o destaque) só aparece aqui — no retrato ela continua sendo
- * uma tela separada, já que não há largura para mostrá-la junto.
+ * retrato. Sem mídia ativa: duas linhas (clima | próximo compromisso) e (agenda | timer),
+ * exatamente como na 0.5. Com mídia ativa (0.6): a composição muda para dar destaque à
+ * mídia — capa grande à esquerda, título/artista/progresso/controles à direita, e uma
+ * faixa inferior compacta com clima, compromisso e timer (nenhuma informação desaparece,
+ * só cede espaço).
  */
 @Composable
 fun LandscapeActiveContent(
@@ -46,6 +48,7 @@ fun LandscapeActiveContent(
     calendarPermissionGranted: Boolean,
     weather: WeatherUiState,
     timer: DeskTimer,
+    media: MediaPlaybackState,
     nowMillis: Long,
     onOpenAgenda: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -55,8 +58,38 @@ fun LandscapeActiveContent(
     onResumeTimer: () -> Unit,
     onRestartTimer: () -> Unit,
     onCancelTimer: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaNext: () -> Unit,
+    onMediaPrevious: () -> Unit,
+    onOpenMediaSource: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (media.isAvailable) {
+        LandscapeMediaActiveContent(
+            time = time,
+            dateLine = dateLine,
+            todayEvents = todayEvents,
+            calendarPermissionGranted = calendarPermissionGranted,
+            weather = weather,
+            timer = timer,
+            media = media,
+            nowMillis = nowMillis,
+            onOpenAgenda = onOpenAgenda,
+            onOpenSettings = onOpenSettings,
+            onCreateTimer = onCreateTimer,
+            onPauseTimer = onPauseTimer,
+            onResumeTimer = onResumeTimer,
+            onRestartTimer = onRestartTimer,
+            onCancelTimer = onCancelTimer,
+            onMediaPlayPause = onMediaPlayPause,
+            onMediaNext = onMediaNext,
+            onMediaPrevious = onMediaPrevious,
+            onOpenMediaSource = onOpenMediaSource,
+            modifier = modifier
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -128,6 +161,112 @@ fun LandscapeActiveContent(
     }
 }
 
+/**
+ * Composição dedicada para quando há mídia ativa em paisagem — não é uma rotação nem
+ * uma reaproveitamento genérico do layout sem mídia, é pensada especificamente para dar
+ * destaque à capa/controles, conforme pedido no requisito de hierarquia da 0.6.
+ */
+@Composable
+private fun LandscapeMediaActiveContent(
+    time: String,
+    dateLine: String,
+    todayEvents: List<CalendarEvent>,
+    calendarPermissionGranted: Boolean,
+    weather: WeatherUiState,
+    timer: DeskTimer,
+    media: MediaPlaybackState,
+    nowMillis: Long,
+    onOpenAgenda: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onCreateTimer: () -> Unit,
+    onPauseTimer: () -> Unit,
+    onResumeTimer: () -> Unit,
+    onRestartTimer: () -> Unit,
+    onCancelTimer: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaNext: () -> Unit,
+    onMediaPrevious: () -> Unit,
+    onOpenMediaSource: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp, vertical = 16.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text(text = time, style = MaterialTheme.typography.titleLarge, color = PixelTextPrimary)
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = dateLine,
+                style = MaterialTheme.typography.bodyLarge,
+                color = PixelTextSecondary,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+
+        HorizontalDivider()
+
+        // Mídia: capa grande à esquerda, título/artista/progresso/controles à direita.
+        Row(
+            modifier = Modifier.fillMaxWidth().weight(2f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MediaSection(
+                media = media,
+                nowMillis = nowMillis,
+                onPlayPause = onMediaPlayPause,
+                onNext = onMediaNext,
+                onPrevious = onMediaPrevious,
+                onOpenSource = onOpenMediaSource,
+                artworkSize = 110.dp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        HorizontalDivider()
+
+        // Faixa inferior compacta: clima | próximo compromisso | timer — nada some,
+        // só fica mais discreto para não competir com a mídia.
+        Row(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LandscapeColumn(modifier = Modifier.weight(1f)) {
+                WeatherSection(
+                    weather = weather,
+                    nowMillis = nowMillis,
+                    onRefresh = {},
+                    onOpenSettings = onOpenSettings,
+                    compact = true
+                )
+            }
+            VerticalDivider()
+            LandscapeColumn(modifier = Modifier.weight(1f)) {
+                CalendarSection(
+                    events = todayEvents,
+                    calendarPermissionGranted = calendarPermissionGranted,
+                    nowMillis = nowMillis,
+                    onOpenAgenda = onOpenAgenda,
+                    onOpenSettings = onOpenSettings
+                )
+            }
+            VerticalDivider()
+            LandscapeColumn(modifier = Modifier.weight(1f)) {
+                TimerSection(
+                    timer = timer,
+                    onCreateTimer = onCreateTimer,
+                    onPause = onPauseTimer,
+                    onResume = onResumeTimer,
+                    onRestart = onRestartTimer,
+                    onCancel = onCancelTimer
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun LandscapeRestContent(
     time: String,
@@ -136,6 +275,7 @@ fun LandscapeRestContent(
     calendarPermissionGranted: Boolean,
     weather: WeatherUiState,
     timer: DeskTimer,
+    media: MediaPlaybackState,
     nowMillis: Long,
     modifier: Modifier = Modifier
 ) {
@@ -146,6 +286,10 @@ fun LandscapeRestContent(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = time, style = MaterialTheme.typography.titleLarge, color = PixelTextPrimary)
+
+        if (media.isAvailable) {
+            MediaMiniLine(media = media, nowMillis = nowMillis)
+        }
 
         if (weather is WeatherUiState.Ready) {
             Text(
