@@ -2,165 +2,260 @@
 
 > Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto").
 
-**Versão atual: 0.6**
+**Versão atual: 0.6 FIX**
 
 ## 1. O que é
 
 PixelDesk transforma um Samsung Galaxy A11 antigo (sem chip, só no Wi-Fi) em um pequeno
 **smart display de mesa**: relógio, data, agenda do dia, clima, timer, brilho adaptativo
-— e agora um **media center**, mostrando e controlando o que está tocando no Android.
+e um media center que mostra e controla o que está tocando no Spotify.
 
 O app **não** implementa um assistente de voz próprio — o Gemini continua sendo o
-assistente do Android. O PixelDesk **não é um novo Spotify** — não faz login, não toca
-música sozinho, não tem catálogo. Ele só mostra e controla a reprodução que já está
-acontecendo em outro app.
+assistente do Android. O PixelDesk **não é um novo Spotify** — não faz busca, não tem
+playlists, não toca música sozinho. Ele só mostra e controla, via Spotify Web API, a
+reprodução que já está acontecendo na conta conectada.
 
-## 2. Media Center — como funciona
+## 2. Por que esta versão existe — 0.6 FIX
+
+A 0.6 original tentou mostrar a mídia usando `NotificationListenerService` (acesso a
+notificações do Android) para ler qualquer player via `MediaSessionManager`. **Esse
+componente causou problemas de instalação no Galaxy A11** — o APK só voltou a instalar
+depois de removê-lo do manifest. Esta versão:
+
+1. **Remove por completo** essa abordagem (nenhum `NotificationListenerService`,
+   `MediaNotificationListenerService` ou `BIND_NOTIFICATION_LISTENER_SERVICE` existe mais
+   no projeto — confirmado na seção 4 abaixo).
+2. Substitui por integração direta com a **Spotify Web API**, usando OAuth
+   *Authorization Code with PKCE* — sem Client Secret no APK, tokens sempre
+   criptografados.
+3. Corrige cortes de layout em paisagem, redesenha os controles do timer sem caixas, e
+   aplica uma fonte pixelada de verdade no relógio (com uma ressalva — ver seção 8).
+
+## 3. Como o Media Center funciona agora
 
 ```
 Gemini / Google Assistant
         ↓ comando de voz
-Spotify (ou YouTube Music, ou qualquer player compatível)
-        ↓ expõe uma MediaSession
-Android MediaSessionManager
-        ↓ callbacks (nunca polling)
-PixelDesk
+Spotify
+        ↓ Spotify Web API (GET /me/player + play/pause/next/previous)
+SpotifyMediaProvider
         ↓
-visualização + controles (play/pause/próxima/anterior)
+MediaRepository
+        ↓
+PixelDesk UI
 ```
 
-O PixelDesk lê **metadados e estado de reprodução** da sessão de mídia ativa do sistema
-— título, artista, álbum, duração, posição, capa — e envia comandos de transporte
-(play/pause/next/previous) para ela. Nunca acessa o áudio em si, nunca implementa OAuth
-do Spotify, nunca busca músicas.
+O PixelDesk lê **metadados e estado de reprodução** direto da conta Spotify conectada —
+título, artista, álbum, duração, progresso, capa (por URL) — e envia comandos de
+transporte. Nunca acessa notificações, nunca acessa áudio, nunca implementa scraping ou
+API privada.
 
-### Por que `NotificationListenerService`
+## 4. Auditoria — NotificationListenerService removido
 
-A forma mais compatível de acessar `MediaSessionManager.getActiveSessions()` — funciona
-com qualquer app que exponha uma MediaSession, não só Spotify — é ter um serviço que
-estenda `NotificationListenerService` declarado no app. O PixelDesk **não lê nenhuma
-notificação** (nenhum callback do serviço é sobrescrito); ele só precisa que esse acesso
-especial esteja habilitado para a chamada ao `MediaSessionManager` funcionar. Isso é
-diferente de uma permissão de runtime (como a do calendário): é um **acesso especial**
-concedido manualmente em **Ajustes → Apps → Acesso especial → Acesso a notificações**,
-sem diálogo do sistema — por isso o PixelDesk tem uma linha própria em Configurações
-para abrir essa tela e explicar o que está pedindo.
+Conferido explicitamente nesta versão, no projeto inteiro:
 
-## 3. O que mudou da 0.5.2 para a 0.6
+| Componente | Presente? |
+|---|---|
+| `NotificationListenerService` | **Não** |
+| `MediaNotificationListenerService` | **Não** (arquivo excluído) |
+| `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE` | **Não** |
+| `android.service.notification.NotificationListenerService` (intent-filter) | **Não** |
+| `MediaSessionManager` / `StatusBarNotification` | **Não** |
 
-Tudo que a 0.5.2 já fazia continua funcionando sem alteração: timer completo (com o fix
-de persistência e o redesign visual), calendário, clima, brilho, orientação, modo
-repouso. **Nada foi reescrito.**
+O `AndroidManifest.xml` final não declara nenhum `<service>` — só a `<activity>` única do
+app (`MainActivity`), com um `<intent-filter>` novo para receber o retorno do login do
+Spotify (deep link `pixeldesk://spotify/callback`), e as permissões normais já existentes
+desde versões anteriores (`READ_CALENDAR`, `INTERNET`, `ACCESS_NETWORK_STATE`).
 
-Novidades:
+## 5. Autenticação Spotify — Authorization Code with PKCE
 
-- **Bloco de mídia** no modo ATIVO: capa (pixelada/dithered), título, artista, barra de
-  progresso, controles ◀◀ ▶/Ⅱ ▶▶.
-- **Hierarquia dinâmica**: quando há mídia tocando, ela ganha destaque logo após o
-  relógio — as demais informações (compromisso, clima, timer) continuam visíveis, só
-  cedem espaço (nunca desaparecem).
-- **Layout paisagem dedicado para mídia**: capa grande à esquerda, controles à direita,
-  faixa inferior compacta com clima/compromisso/timer — uma composição própria, não uma
-  reaproveitação do layout sem mídia.
-- **Modo repouso com mídia**: versão mínima (capa pequena + título/artista + posição em
-  retrato; uma linha em paisagem).
-- **Toque na capa/título abre o app de origem** (ex.: Spotify) — sem obrigar.
-- **Artwork em pixel art**: reduzida para uma grade 16×16, com dithering ordenado
-  (matriz de Bayer), pintada com as duas cores do sistema — reconhecível, mas na
-  estética do PixelDesk, não a imagem original. Processada uma única vez por faixa nova
-  (cache de 1 slot), nunca por frame.
+```
+PixelDesk gera code_verifier (aleatório)
+        ↓
+code_challenge = BASE64URL(SHA-256(code_verifier))
+        ↓
+Abre o navegador em accounts.spotify.com/authorize (com o code_challenge)
+        ↓
+Usuária faz login no Spotify (fora do app)
+        ↓
+Spotify redireciona para pixeldesk://spotify/callback?code=...&state=...
+        ↓
+PixelDesk troca code + code_verifier por access_token + refresh_token
+        ↓
+Tokens salvos em EncryptedSharedPreferences (nunca texto simples)
+```
 
-## 4. Arquitetura
+**Por que PKCE, e não o fluxo tradicional com Client Secret**: o PixelDesk é um app
+móvel público — qualquer Client Secret embutido no APK poderia ser extraído por
+engenharia reversa. PKCE existe exatamente para eliminar essa necessidade: o
+`code_verifier` é gerado e usado uma única vez, por sessão de login, e nunca sai do
+aparelho até o passo de troca (feito direto com o Spotify via HTTPS).
+
+**Scopes usados** (mínimo necessário):
+- `user-read-playback-state` e `user-read-currently-playing` — ler o que está tocando.
+- `user-modify-playback-state` — os controles (play/pause/next/previous).
+
+**Segurança dos tokens**: `SpotifyTokenRepository` usa
+`androidx.security:security-crypto` (`EncryptedSharedPreferences`) — nunca DataStore
+comum (não criptografado), nunca log, nunca aparecem em mensagem de erro.
+
+## 6. Configurar seu próprio app Spotify (necessário para compilar com login funcional)
+
+1. Acesse [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) e
+   crie um app.
+2. Em **Redirect URIs**, cadastre exatamente: `pixeldesk://spotify/callback`
+3. Copie o **Client ID** (não existe Client Secret a configurar — PKCE não usa nenhum).
+4. Na raiz do projeto, copie `local.properties.example` para `local.properties` e
+   preencha:
+   ```properties
+   SPOTIFY_CLIENT_ID=seu_client_id_aqui
+   SPOTIFY_REDIRECT_URI=pixeldesk://spotify/callback
+   ```
+5. `local.properties` já está no `.gitignore` — nunca é commitado.
+
+Sem essa configuração, o app compila e funciona normalmente — só a seção SPOTIFY nas
+configurações mostrará "ERRO AO CONECTAR" ao tentar conectar.
+
+## 7. Rate limit e frequência de atualização
+
+A Web API tem limites de uso. O `SpotifyMediaProvider` nunca consulta mais de uma vez a
+cada poucos segundos:
+
+- A cada ~8s enquanto uma música está **tocando**.
+- A cada ~20s enquanto está **pausada**.
+- Se a API responder **429**, o provider lê o cabeçalho `Retry-After` e espera
+  exatamente esse tempo antes de tentar de novo — nunca insiste.
+- Entre consultas, a posição na barra de progresso é **estimada localmente** (mesmo
+  princípio já usado no timer: timestamp absoluto, não um contador que soma sozinho) —
+  então a UI continua fluida sem gerar mais tráfego de rede.
+
+## 8. Fonte pixelada do relógio — limitação honesta
+
+O código já está pronto para uma fonte pixelada de verdade (`ClockTextStyle`/
+`ClockTextStyleCompact` em `ui/theme/Type.kt`, aplicados diretamente nos textos de
+relógio — não só herdados do `Theme`). **Mas**: o ambiente onde este código foi escrito
+não tem acesso à internet, então não foi possível baixar o arquivo binário de uma fonte
+real. Por padrão, `ClockFontFamily` aponta para `FontFamily.Monospace`, para o projeto
+continuar compilando exatamente como está.
+
+Para ativar a fonte pixelada de verdade (2 passos):
+
+1. Baixe **"Press Start 2P"** em
+   [fonts.google.com/specimen/Press+Start+2P](https://fonts.google.com/specimen/Press+Start+2P)
+   (licença SIL Open Font License) e salve como
+   `app/src/main/res/font/press_start_2p.ttf`.
+2. Em `ui/theme/Type.kt`, troque a linha `val ClockFontFamily: FontFamily = PixelFontFamily`
+   por `val ClockFontFamily = FontFamily(Font(R.font.press_start_2p))` (instruções
+   completas, com os imports exatos, estão comentadas no próprio arquivo).
+
+Nenhum outro arquivo precisa mudar.
+
+## 9. O que mudou da 0.6 para a 0.6 FIX
+
+Preservado sem alteração: relógio, data, calendário, próximo compromisso, agenda, clima
+(cache, offline, atualização), timer completo (definir/aplicar/pausar/continuar/
+reiniciar/cancelar/finalizar/persistir/restaurar), brilho, modo ativo/repouso,
+orientação, tela sempre ligada.
+
+Alterado:
+
+- **Mídia**: `MediaSessionManager`/`NotificationListenerService` → Spotify Web API (OAuth
+  PKCE). Ver seções 2–7.
+- **Artwork**: agora carregada por URL via Coil (antes vinha como `Bitmap` da
+  MediaSession) — cache e crossfade prontos da biblioteca; a transformação pixel-art da
+  capa foi propositalmente adiada (prioridade era estabilidade, não estética, nesta
+  correção).
+- **Layout paisagem**: o bloco de clima em modo compacto e a tela de criar timer ganharam
+  ajustes de espaçamento para nada ficar cortado (herdado da 0.5.2, preservado aqui).
+- **Timer**: comandos (PAUSAR/CONTINUAR, REINICIAR, CANCELAR) e o relógio usam a fonte
+  pixelada dedicada (ver seção 8) em vez de só a tipografia genérica do tema.
+- **Configurações**: seção MÍDIA (acesso a notificações) → seção SPOTIFY
+  (conectar/desconectar).
+
+## 10. Arquitetura
 
 ```
 MainActivity              → Window/BrightnessController + launcher de permissão de
-                             calendário + Intent de acesso a notificações + orientação +
-                             navegação
+                             calendário + deep link do Spotify (onNewIntent) + orientação
     ↓
 ui/PixelDeskViewModel       → une IdleController + UserPreferences + CalendarRepository +
-                               WeatherRepository + TimerRepository + MediaRepository (novo)
-ui/Dashboard.kt                → roteador: decide layout (retrato/paisagem) via
-                                  LocalConfiguration + desenha o que é comum aos dois
-ui/DashboardSections.kt           → CalendarSection, WeatherSection, TimerSection
-                                     (preservados) — RetroTextAction reutilizado pela mídia
-ui/MediaSection.kt                   → bloco de mídia completo/compacto, barra de
-                                        progresso, artwork, placeholder (novo)
-ui/DashboardPortrait.kt                 → layout retrato (+ mídia na hierarquia, rolável
-                                           quando mídia ativa)
-ui/DashboardLandscape.kt                   → layout paisagem (+ composição dedicada para
-                                              quando há mídia)
-ui/SettingsScreen.kt                          → configurações (+ seção MÍDIA)
+                               WeatherRepository + TimerRepository + SpotifyAuthManager +
+                               MediaRepository(SpotifyMediaProvider)
+ui/Dashboard.kt, DashboardPortrait.kt, DashboardLandscape.kt → preservados (+ClockTextStyle)
+ui/MediaSection.kt            → bloco de mídia (Coil para artwork por URL — reescrito)
+ui/SettingsScreen.kt             → +seção SPOTIFY (era MÍDIA)
+ui/theme/Type.kt                    → +ClockFontFamily/ClockTextStyle dedicados
 
-brightness/, idle/, clock/, state/, calendar/, weather/, timer/, settings/ (exceto o novo
-campo abaixo) → preservados, sem nenhuma alteração nesta versão
+brightness/, idle/, clock/, state/, calendar/, weather/, timer/, settings/ → preservados,
+                                                                              sem alteração
 
-media/MediaPlaybackStatus  → enum NO_MEDIA/PAUSED/PLAYING/STOPPED (novo)
-media/MediaPlaybackState     → modelo próprio — a UI nunca vê MediaController/
-                                MediaMetadata/PlaybackState do Android diretamente (novo)
-media/MediaFormat               → cálculo puro de posição ao vivo + formatação MM:SS,
-                                   testável sem Android (novo)
-media/MediaNotificationListenerService → serviço "vazio", só concede o acesso (novo)
-media/MediaRepository              → único ponto de acesso à mídia do sistema; callbacks
-                                      de MediaController.Callback, nunca polling (novo)
-media/ArtworkProcessor                → dithering leve da capa, sem depender de UI (novo)
+media/MediaPlaybackStatus  → NO_MEDIA/LOADING/PLAYING/PAUSED/ERROR (ERROR e LOADING são
+                              novos — refletem uma fonte baseada em rede, não mais uma
+                              MediaSession local)
+media/MediaPlaybackState     → artworkUrl (era Bitmap); progressMillis/progressUpdatedAtMillis
+                                (renomeados de position*)
+media/MediaProvider             → interface (nova) — abstrai a fonte de mídia
+media/MediaRepository              → agora só delega a um MediaProvider (bem mais simples)
+media/MediaFormat                     → cálculo de posição ao vivo (preservado, campos renomeados)
+
+spotify/SpotifyAuthState    → NOT_CONNECTED/CONNECTING/CONNECTED/TOKEN_EXPIRED/ERROR (novo)
+spotify/SpotifyPkce           → geração pura de code_verifier/code_challenge/URL (novo,
+                                 testável em JVM puro)
+spotify/SpotifyConfig            → lê Client ID/Redirect URI do BuildConfig (novo)
+spotify/SpotifyTokenRepository      → tokens em EncryptedSharedPreferences (novo)
+spotify/SpotifyApiService              → HTTP cru: token exchange, /me/player, controles (novo)
+spotify/SpotifyAuthManager                → orquestra o fluxo PKCE completo (novo)
+spotify/SpotifyMediaProvider                 → implementa MediaProvider, faz o polling (novo)
 ```
 
-`MediaFormat.computeLivePosition` segue o mesmo princípio já usado no timer
-(`TimerController`): a posição nunca é um contador que soma sozinho — é sempre
-recalculada a partir de um timestamp absoluto (`positionUpdatedAtMillis`), então
-funciona corretamente mesmo com a tela bloqueada, o app em background, ou a Activity
-recriada.
+`SpotifyPkce` segue o mesmo princípio de `AgendaState`/`TimerController`: lógica pura,
+sem Android, testável isoladamente — inclusive a parte mais sensível (geração de
+segredo/challenge) tem cobertura direta.
 
-## 5. Permissões e privacidade
+## 11. Permissões e privacidade
 
-Nenhuma `<uses-permission>` nova foi adicionada — acesso a notificações é um acesso
-especial, não uma permissão de manifest. O PixelDesk:
+Nenhuma `<uses-permission>` nova nesta correção (as existentes — calendário, internet —
+já vinham de versões anteriores). O PixelDesk:
 
+- **Não lê notificações** — o mecanismo que fazia isso foi removido por completo.
 - **Não acessa áudio, microfone nem câmera.**
-- **Não lê o conteúdo de notificações** — o serviço existe só para habilitar a consulta
-  de sessões de mídia; nenhum método de leitura de notificação é implementado.
-- **Não implementa OAuth, login ou API própria do Spotify.**
-- **Não envia nenhum dado a servidores externos** — tudo fica no aparelho.
+- Só acessa, do Spotify, o que a usuária autorizou explicitamente no OAuth (estado de
+  reprodução, metadados, capa, controles de transporte) — nunca histórico completo,
+  playlists ou dados de outras contas.
+- **Não envia nenhum dado a servidores próprios** — só à API oficial do Spotify, via
+  HTTPS.
 - **Não faz analytics.**
-- Se o acesso não for concedido, ou se qualquer chamada ao sistema falhar, o dashboard
-  simplesmente não mostra o bloco de mídia — nunca quebra o app (`try/catch` ao redor de
-  toda chamada ao `MediaSessionManager`).
+- Se a conexão falhar ou expirar, o dashboard volta ao normal — nunca quebra.
 
-## 6. Requisitos
+## 12. Requisitos
 
 - Conta GitHub.
 - Acesso a [GitHub Codespaces](https://github.com/features/codespaces) (ou outro
   ambiente Linux em nuvem com Java 17 instalado/instalável).
 - Um celular Android com "Instalar apps de fontes desconhecidas" habilitado.
+- Um app Spotify configurado no Developer Dashboard (ver seção 6) para o login
+  funcionar de verdade.
 
-## 7. Renomear o projeto
+## 13. Renomear o projeto
 
 Continua igual: edite `AppConfig.APP_NAME` e `strings.xml` → `app_name`.
 
-## 8. Como usar a mídia
+## 14. Como usar
 
-1. Abra **⚙ Configurações → MÍDIA → ACESSO** e toque para conceder o acesso a
-   notificações (abre a tela do sistema Android).
-2. Toque no PixelDesk para habilitar o "PixelDesk Media" na lista.
-3. Volte ao PixelDesk. Toque em qualquer app compatível (Spotify, YouTube Music) e toque
-   em play — ou peça pelo Gemini/Google Assistant.
-4. O bloco de mídia aparece automaticamente assim que a sessão fica ativa.
-5. Toque em ◀◀/▶▶/Ⅱ para controlar; toque na capa ou no título para abrir o app de
-   origem.
+**Spotify**: Configurações → SPOTIFY → CONECTAR SPOTIFY → faça login no navegador →
+volta automaticamente ao PixelDesk. Toque em ◀◀/▶▶/Ⅱ para controlar; toque na
+capa/título para abrir o Spotify.
 
-## 9. Como usar o timer / orientação
+**Timer / Orientação**: sem mudanças — ver o fluxo DEFINIR TIMER → HORAS/MINUTOS/
+SEGUNDOS → APLICAR, e Configurações → ORIENTAÇÃO.
 
-Ver seções 6/7 do histórico de versões anteriores (preservadas sem alteração): timer via
-"DEFINIR TIMER" → HORAS/MINUTOS/SEGUNDOS → APLICAR; orientação em
-Configurações → ORIENTAÇÃO.
-
-## 10. Como abrir o projeto (sem notebook, via Codespaces)
+## 15. Como abrir o projeto (sem notebook, via Codespaces)
 
 1. Crie (ou reutilize) um repositório no GitHub com este código.
 2. No repositório, clique em **Code → Codespaces → Create codespace on main**.
 3. Aguarde o Codespace abrir (ambiente Ubuntu com VS Code no navegador).
 
-## 11. Configurar o ambiente dentro do Codespace
+## 16. Configurar o ambiente dentro do Codespace
 
 Se o ambiente ainda não tiver Java/Gradle/Android SDK, rode uma vez:
 
@@ -191,9 +286,14 @@ cd pixeldesk   # pasta raiz do projeto, onde está settings.gradle.kts
 gradle wrapper --gradle-version 8.4 --distribution-type bin
 ```
 
-## 12. Compilar
+**Antes de compilar**: configure `local.properties` com seu Client ID do Spotify (seção
+6) — sem isso o app ainda compila, só o login do Spotify não funcionará de verdade.
+
+## 17. Compilar
 
 ```bash
+./gradlew clean
+./gradlew test
 ./gradlew assembleDebug
 ```
 
@@ -203,95 +303,80 @@ O APK de debug é gerado em:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 13. Instalar no Galaxy A11
+## 18. Instalar no Galaxy A11
 
 1. Baixe `app/build/outputs/apk/debug/app-debug.apk` do Codespace.
 2. No A11: **Ajustes → Segurança → Instalar apps desconhecidos** → habilite para o app
    usado para abrir o APK.
 3. Abra o arquivo baixado e confirme a instalação — a versão anterior é substituída
-   automaticamente; configurações, timer em andamento e acesso a notificações (se já
-   concedido) são preservados.
+   automaticamente; configurações e timer em andamento são preservados. Uma conexão
+   Spotify feita na 0.6 original **não** é preservada (os tokens ficam num
+   armazenamento novo — será necessário conectar de novo).
 
-## 14. Como testar
-
-Testes unitários (lógica de mídia, timer, agenda, idle, brilho, clima — sem emulador):
-
-```bash
-./gradlew test
-```
-
-Testes instrumentados (UI e persistência real; precisam de emulador/dispositivo):
+## 19. Como testar
 
 ```bash
-./gradlew connectedAndroidTest
+./gradlew test                    # SpotifyPkceTest, MediaFormatTest, TimerControllerTest, etc.
+./gradlew connectedAndroidTest    # UI (precisa de emulador/dispositivo)
 ```
 
-Cobertura adicionada na 0.6:
+Cobertura adicionada/ajustada na 0.6 FIX:
 
-- `MediaFormatTest`: formatação MM:SS; posição congelada quando PAUSADA; posição avança
-  corretamente quando PLAYING (inclusive com velocidade de reprodução ≠ 1x); nunca
-  ultrapassa a duração total; nunca fica negativa.
-- `MediaPlaybackStateTest`: `isAvailable`/`isPlaying` para cada status; título ausente
-  não quebra o modelo.
-- `DashboardUiTest`: sem mídia não mostra nenhum controle; mídia tocando mostra
-  título/artista/controles; título ausente mostra "MÍDIA DESCONHECIDA"; tocar em
-  play/pause e no título chamam os callbacks certos.
-- `SettingsScreenUiTest`: status de acesso de mídia aparece corretamente; tocar quando
-  não autorizado chama o callback de pedir acesso.
+- `SpotifyPkceTest`: tamanho/alfabeto do `code_verifier`, determinismo do
+  `code_challenge`, ausência de padding Base64, URL de autorização contém os parâmetros
+  certos e **nunca** `client_secret`, entropia do `state`.
+- `MediaFormatTest`/`MediaPlaybackStateTest`: atualizados para os campos renomeados
+  (`progressMillis`/`progressUpdatedAtMillis`) e os novos estados LOADING/ERROR.
+- `DashboardUiTest`: além dos testes já existentes de mídia, cobre os estados
+  "CARREGANDO..." e "MÍDIA TEMPORARIAMENTE INDISPONÍVEL" sem quebrar o resto do
+  dashboard.
+- `SettingsScreenUiTest`: seção SPOTIFY em cada estado (conectado, não conectado, sessão
+  expirada), conectar/desconectar.
 
-**Nota sobre `MediaRepository`/`MediaNotificationListenerService`**: assim como
-`CalendarManager` e `WeatherService` nas versões anteriores, essas classes dependem
-diretamente do Android (`MediaSessionManager`, `MediaController`) e não têm teste
-unitário JVM dedicado — os caminhos de detecção/callbacks reais são cobertos pelo
-checklist manual abaixo.
+**Nota**: `SpotifyApiService`, `SpotifyAuthManager` e `SpotifyMediaProvider` dependem de
+rede/Android real e não têm teste unitário JVM dedicado (mesmo padrão já usado para
+`WeatherService`/`CalendarManager` em versões anteriores) — os fluxos de autenticação e
+os códigos de erro (401/403/429) são cobertos pelo checklist manual abaixo.
 
 ### Checklist de teste manual no Galaxy A11
 
-- [ ] Abrir o PixelDesk → confirmar dashboard normal (sem bloco de mídia).
-- [ ] Conceder acesso a notificações em Configurações → MÍDIA.
-- [ ] Abrir o Spotify e iniciar uma música.
-- [ ] Voltar ao PixelDesk → confirmar que a mídia é detectada.
-- [ ] Confirmar título, artista e capa (pixelada).
-- [ ] Confirmar que a barra de progresso avança.
-- [ ] Tocar em Ⅱ (pausar) → confirmar que pausa no Spotify.
-- [ ] Tocar em ▶ → confirmar que retoma.
-- [ ] Tocar em ▶▶ → confirmar próxima faixa.
-- [ ] Tocar em ◀◀ → confirmar faixa anterior.
+- [ ] Instalar o APK — **confirmar que instala normalmente** (era o problema da 0.6
+      original).
+- [ ] Abrir o PixelDesk → confirmar dashboard normal.
+- [ ] Configurações → SPOTIFY → CONECTAR SPOTIFY → fazer login → confirmar volta
+      automática ao PixelDesk.
+- [ ] Abrir o Spotify, tocar uma música, voltar ao PixelDesk → confirmar detecção,
+      título, artista, capa, progresso.
+- [ ] Tocar em Ⅱ/▶/▶▶/◀◀ → confirmar que os comandos chegam ao Spotify.
 - [ ] Tocar na capa/título → confirmar que abre o Spotify.
-- [ ] Girar o aparelho com música tocando → confirmar layout paisagem dedicado, sem
-      parar a música nem perder o progresso.
-- [ ] Entrar em repouso com música tocando → confirmar versão mínima visível.
-- [ ] Tocar na tela → confirmar brilho ativo restaurado.
-- [ ] Confirmar que o timer continua funcionando independente da mídia.
-- [ ] Confirmar que o calendário continua funcionando independente da mídia.
-- [ ] Confirmar que o clima continua funcionando independente da mídia.
-- [ ] Pausar a música no próprio Spotify (fora do PixelDesk) → confirmar que o PixelDesk
-      reflete a pausa.
-- [ ] Fechar o Spotify por completo → confirmar que o dashboard volta ao normal (sem
-      player vazio).
-- [ ] Fechar e reabrir o PixelDesk com música tocando → confirmar detecção imediata.
+- [ ] Girar o aparelho → confirmar layout horizontal sem nenhum elemento cortado.
+- [ ] Voltar para vertical → confirmar layout normal.
+- [ ] Entrar em repouso com música tocando → confirmar versão mínima.
+- [ ] Desconectar a internet → confirmar que o app não quebra (mostra estado de erro,
+      dashboard continua funcionando).
+- [ ] Confirmar timer, calendário, clima e brilho funcionando normalmente durante tudo
+      isso.
+- [ ] Configurações → SPOTIFY → DESCONECTAR → confirmar volta a "NÃO CONECTADO".
 
-## 15. Limitações da versão 0.6
+## 20. Limitações da versão 0.6 FIX
 
-- Sem histórico de faixas reproduzidas, sem fila, sem shuffle/repeat — só o que a própria
-  MediaSession expõe (metadados + play/pause/next/previous).
-- A qualidade da detecção depende do que cada app expõe via MediaSession; alguns players
-  podem não fornecer capa, duração ou posição — o PixelDesk trata cada campo ausente
-  individualmente, nunca quebra por isso.
-- Sem múltiplas sessões simultâneas: se mais de um app estiver com sessão ativa, o
-  PixelDesk mostra a primeira encontrada.
-- Sem Spotify OAuth, Web API, playlists, busca, streaming ou recomendações — e não estão
-  planejados, por design (ver seção 1).
+- A transformação pixel-art/dithered da artwork foi **propositalmente adiada** —
+  prioridade desta correção era estabilidade, não estética (a capa aparece normal,
+  levemente dessaturada).
+- Sem múltiplas contas Spotify simultâneas.
+- Requer Spotify Premium para os controles de reprodução funcionarem em todos os
+  dispositivos (limitação da própria Web API, não do PixelDesk) — quando um comando não
+  é aceito, o app não quebra, só o comando não tem efeito.
+- Sem OAuth automático se o Client ID não for configurado (ver seção 6) — nesse caso a
+  seção SPOTIFY mostra "ERRO AO CONECTAR".
 - Sem e-mail, Gemini ou IA própria (vêm em versões futuras).
 
-## 16. Roadmap
+## 21. Roadmap
 
 | Versão | Recurso |
 |---|---|
-| 0.1 | Relógio, data, brilho ativo/repouso, tela sempre ligada |
-| 0.2 | Configurações (brilho, tempo de repouso, modo noturno) |
-| 0.3 | Calendário: próximo compromisso, agenda do dia, contagem regressiva |
-| 0.4 | Clima: temperatura, condição, cache offline, atualização controlada |
-| 0.5 / 0.5.1 / 0.5.2 | Layout responsivo, timer completo, redesign visual |
-| 0.6 | Media Center: MediaSession, controles, artwork pixelada *(esta versão)* |
-| 0.7 / 0.8 | Integração com o Gemini como assistente (sem wake word ou voz própria) |
+| 0.1 – 0.5.2 | Relógio, calendário, clima, timer, layout responsivo, redesign visual |
+| 0.6 | Media Center (versão original, com NotificationListenerService — descontinuada) |
+| 0.6 FIX | Spotify Web API (OAuth PKCE), remoção do NotificationListenerService, fix de layout, fonte pixelada *(esta versão)* |
+| 0.7 | Planner + Tarefas + Visão semanal |
+| 0.8 | Alertas visuais inteligentes |

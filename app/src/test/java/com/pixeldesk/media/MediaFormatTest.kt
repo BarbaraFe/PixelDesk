@@ -21,8 +21,8 @@ class MediaFormatTest {
     fun `posicao pausada fica congelada no valor salvo`() {
         val state = MediaPlaybackState(
             status = MediaPlaybackStatus.PAUSED,
-            positionMillis = 60_000L,
-            positionUpdatedAtMillis = 0L,
+            progressMillis = 60_000L,
+            progressUpdatedAtMillis = 0L,
             durationMillis = 200_000L
         )
 
@@ -33,13 +33,14 @@ class MediaFormatTest {
     }
 
     @Test
-    fun `posicao tocando avanca com o tempo decorrido`() {
+    fun `posicao tocando avanca com o tempo decorrido entre consultas`() {
+        // Simula: Spotify informou progress=60s no timestamp 0; 5s depois (sem nova
+        // consulta), a UI deve estimar 65s sozinha.
         val state = MediaPlaybackState(
             status = MediaPlaybackStatus.PLAYING,
-            positionMillis = 60_000L,
-            positionUpdatedAtMillis = 0L,
-            durationMillis = 200_000L,
-            playbackSpeed = 1f
+            progressMillis = 60_000L,
+            progressUpdatedAtMillis = 0L,
+            durationMillis = 200_000L
         )
 
         val position = computeLivePosition(state, nowMillis = 5_000L)
@@ -48,28 +49,12 @@ class MediaFormatTest {
     }
 
     @Test
-    fun `posicao respeita velocidade de reproducao diferente de 1x`() {
-        val state = MediaPlaybackState(
-            status = MediaPlaybackStatus.PLAYING,
-            positionMillis = 0L,
-            positionUpdatedAtMillis = 0L,
-            durationMillis = 200_000L,
-            playbackSpeed = 2f
-        )
-
-        val position = computeLivePosition(state, nowMillis = 10_000L)
-
-        assertEquals(20_000L, position)
-    }
-
-    @Test
     fun `posicao nunca ultrapassa a duracao total`() {
         val state = MediaPlaybackState(
             status = MediaPlaybackStatus.PLAYING,
-            positionMillis = 190_000L,
-            positionUpdatedAtMillis = 0L,
-            durationMillis = 200_000L,
-            playbackSpeed = 1f
+            progressMillis = 190_000L,
+            progressUpdatedAtMillis = 0L,
+            durationMillis = 200_000L
         )
 
         // 30s decorridos ultrapassaria a duração de 200s -> deve travar em 200s
@@ -82,8 +67,8 @@ class MediaFormatTest {
     fun `sem duracao conhecida ainda assim nao fica negativa`() {
         val state = MediaPlaybackState(
             status = MediaPlaybackStatus.PLAYING,
-            positionMillis = 0L,
-            positionUpdatedAtMillis = 10_000L,
+            progressMillis = 0L,
+            progressUpdatedAtMillis = 10_000L,
             durationMillis = 0L
         )
 

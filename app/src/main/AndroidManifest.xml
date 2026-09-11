@@ -28,9 +28,15 @@
         android:theme="@style/Theme.PixelDesk"
         android:supportsRtl="true">
 
+        <!--
+            singleTask: o retorno do deep link do Spotify deve chegar via onNewIntent()
+            nesta MESMA instância (ViewModel/estado preservados) — nunca criar uma
+            segunda Activity por cima da existente.
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.PixelDesk"
             android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
@@ -38,8 +44,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
 
+            <!--
+                0.6 FIX: recebe o retorno do login do Spotify (Authorization Code with
+                PKCE). O valor exato do host/scheme deve bater com o Redirect URI
+                cadastrado no Spotify Developer Dashboard — ver README, seção Spotify.
+                Isso substitui por completo a abordagem de NotificationListenerService
+                da 0.6 original (removida nesta versão — ver README, seção "0.6 FIX").
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pixeldesk" android:host="spotify" android:path="/callback" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

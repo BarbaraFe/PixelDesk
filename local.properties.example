@@ -1,0 +1,14 @@
+# Copie este arquivo para "local.properties" (na raiz do projeto) e preencha com os
+# valores do SEU app Spotify. NUNCA commite o local.properties de verdade — ele já está
+# no .gitignore.
+#
+# Como obter:
+# 1. Acesse https://developer.spotify.com/dashboard e crie um app.
+# 2. Em "Redirect URIs", cadastre exatamente: pixeldesk://spotify/callback
+# 3. Copie o "Client ID" (não existe Client Secret a configurar aqui — o PixelDesk usa
+#    Authorization Code with PKCE, que nunca usa Client Secret).
+
+sdk.dir=/caminho/para/seu/Android/sdk
+
+SPOTIFY_CLIENT_ID=coloque_seu_client_id_aqui
+SPOTIFY_REDIRECT_URI=pixeldesk://spotify/callback
