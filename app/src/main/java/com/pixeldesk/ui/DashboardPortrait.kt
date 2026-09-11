@@ -21,6 +21,7 @@ import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
+import com.pixeldesk.ui.theme.ClockTextStyle
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.weather.WeatherUiState
@@ -59,7 +60,7 @@ fun PortraitActiveContent(
     modifier: Modifier = Modifier
 ) {
     val timerActive = timer.status == TimerStatus.RUNNING || timer.status == TimerStatus.PAUSED
-    val scrollModifier = if (media.isAvailable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    val scrollModifier = if (media.hasVisibleContent) Modifier.verticalScroll(rememberScrollState()) else Modifier
 
     Column(
         modifier = modifier
@@ -68,12 +69,12 @@ fun PortraitActiveContent(
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = time, style = MaterialTheme.typography.displayLarge, color = PixelTextPrimary)
+        Text(text = time, style = ClockTextStyle, color = PixelTextPrimary)
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = dateLine, style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
 
         // Prioridade 2 quando há mídia: capa, título, artista, progresso, controles.
-        if (media.isAvailable) {
+        if (media.hasVisibleContent) {
             DashboardDivider()
             MediaSection(
                 media = media,
@@ -134,7 +135,7 @@ fun PortraitActiveContent(
 
         // Espaço extra no final quando rolável, para o último elemento não ficar colado
         // na borda da tela.
-        if (media.isAvailable) {
+        if (media.hasVisibleContent) {
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -156,7 +157,7 @@ fun PortraitRestContent(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = time, style = MaterialTheme.typography.displayLarge, color = PixelTextPrimary)
+        Text(text = time, style = ClockTextStyle, color = PixelTextPrimary)
 
         Spacer(modifier = Modifier.height(10.dp))
 

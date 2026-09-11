@@ -16,6 +16,9 @@ import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserPreferences
 import com.pixeldesk.settings.UserSettings
 import com.pixeldesk.state.DeviceState
+import com.pixeldesk.spotify.SpotifyAuthManager
+import com.pixeldesk.spotify.SpotifyAuthState
+import com.pixeldesk.spotify.SpotifyMediaProvider
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerController
 import com.pixeldesk.timer.TimerRepository
@@ -44,20 +47,24 @@ data class PixelDeskUiState(
     val weather: WeatherUiState = WeatherUiState.Loading,
     // Novidade da 0.5:
     val timer: DeskTimer = DeskTimer(),
-    // Novidade da 0.6:
-    val media: MediaPlaybackState = MediaPlaybackState()
+    // 0.6 FIX: Spotify Web API substitui por completo a abordagem de
+    // NotificationListenerService da 0.6 original.
+    val media: MediaPlaybackState = MediaPlaybackState(),
+    val spotifyAuthState: SpotifyAuthState = SpotifyAuthState.NOT_CONNECTED
 )
 
 /**
- * Une as peças que a 0.5 já tinha soltas dentro da MainActivity, mais a mídia da 0.6:
+ * Une as peças que a 0.5 já tinha soltas dentro da MainActivity, mais a mídia da 0.6 FIX:
  * - [IdleController] → estado ATIVO/REPOUSO (preservado, sem alteração nesta versão).
  * - [BrightnessController] → aplica o brilho na Window (preservado, sem alteração).
  * - [UserPreferences] → configurações persistidas (preservado, sem alteração nesta versão).
  * - [CalendarRepository] → eventos de hoje (preservado, sem alteração nesta versão).
  * - [WeatherRepository] → clima atual (preservado, sem alteração nesta versão).
  * - [TimerRepository] → timer do PixelDesk (preservado, sem alteração nesta versão).
- * - [MediaRepository] → sessão de mídia ativa do Android, atualizada por evento
- *   (MediaController.Callback), nunca por polling.
+ * - [SpotifyAuthManager] → fluxo OAuth PKCE (novo).
+ * - [MediaRepository] → agora delega a um [SpotifyMediaProvider], consultando a Spotify
+ *   Web API em intervalo moderado — NÃO usa mais NotificationListenerService (removido
+ *   por completo nesta correção, por instabilidade de instalação no Galaxy A11).
  */
 class PixelDeskViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -65,7 +72,9 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     private val calendarRepository = CalendarRepository(application)
     private val weatherRepository = WeatherRepository(application)
     private val timerRepository = TimerRepository(application)
-    private val mediaRepository = MediaRepository(application)
+
+    private val spotifyAuthManager = SpotifyAuthManager(application)
+    private val mediaRepository = MediaRepository(SpotifyMediaProvider(spotifyAuthManager))
 
     private val idleController = IdleController(
         scope = viewModelScope,
@@ -198,12 +207,18 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Mídia (novo na 0.6): atualização por evento (MediaController.Callback dentro
-        // do MediaRepository), nunca por polling — este collect só reflete o que o
-        // repositório já calculou, não consulta nada por si mesmo.
+        // Mídia (0.6 FIX): dois collects independentes — o estado de reprodução (polling
+        // moderado dentro do SpotifyMediaProvider, nunca por evento de notificação) e o
+        // estado de autenticação (conectado/expirado/erro), que a UI usa para decidir
+        // entre mostrar o dashboard normal ou o convite para conectar.
         viewModelScope.launch {
             mediaRepository.state.collect { media ->
                 _uiState.update { it.copy(media = media) }
+            }
+        }
+        viewModelScope.launch {
+            spotifyAuthManager.authState.collect { authState ->
+                _uiState.update { it.copy(spotifyAuthState = authState) }
             }
         }
         mediaRepository.start()
@@ -265,8 +280,8 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
 
     /**
      * Chamado quando a Activity volta ao foreground. Atualiza calendário e clima
-     * (preservado da 0.3/0.4), recalcula o timer pelo relógio real, e reconecta a
-     * observação de mídia — sem depender de fechar/abrir o app.
+     * (preservado da 0.3/0.4), recalcula o timer pelo relógio real, e reinicia o polling
+     * de mídia — sem depender de fechar/abrir o app.
      */
     fun onResumeFromForeground() {
         calendarPermissionGranted.value = calendarRepository.hasPermission()
@@ -279,29 +294,49 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         applyTimerTransition { TimerController.tick(persistedTimer, System.currentTimeMillis()) }
-
         mediaRepository.start()
     }
 
-    // ---- Mídia (novo na 0.6) ----
+    // ---- Spotify / mídia (0.6 FIX) ----
 
     /** PLAY se estiver pausada, PAUSE se estiver tocando — o botão único de play/pause. */
     fun onMediaPlayPause() {
         if (_uiState.value.media.isPlaying) mediaRepository.pause() else mediaRepository.play()
     }
 
-    fun onMediaNext() = mediaRepository.skipToNext()
+    fun onMediaNext() = mediaRepository.next()
 
-    fun onMediaPrevious() = mediaRepository.skipToPrevious()
+    fun onMediaPrevious() = mediaRepository.previous()
 
-    /** Toque na artwork/título: abre o app de origem da mídia (ex.: Spotify), se houver. */
+    /**
+     * Toque na artwork/título: abre o Spotify. Diferente da 0.6 original (que abria o
+     * app de origem detectado via MediaSession), agora é sempre o Spotify — único
+     * provider desta versão — usando o launch intent padrão do pacote.
+     */
     fun openMediaSource() {
-        val intent = mediaRepository.sourceAppLaunchIntent() ?: return
+        val packageManager = getApplication<Application>().packageManager
+        val intent = packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE_NAME) ?: return
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             getApplication<Application>().startActivity(intent)
         } catch (e: Exception) {
-            // Sem app instalado para abrir, ou qualquer outra falha — não quebra o dashboard.
+            // Spotify desinstalado, ou qualquer outra falha — não quebra o dashboard.
+        }
+    }
+
+    /** Gera a URL de login do Spotify (PKCE) e retorna para a MainActivity abrir no navegador. */
+    fun connectSpotify(): String? = spotifyAuthManager.buildAuthorizationUrl()
+
+    fun disconnectSpotify() {
+        mediaRepository.stop()
+        spotifyAuthManager.disconnect()
+    }
+
+    /** Chamado pela MainActivity ao receber o deep link de retorno do login do Spotify. */
+    fun handleSpotifyRedirect(uri: android.net.Uri) {
+        viewModelScope.launch {
+            spotifyAuthManager.handleRedirect(uri)
+            mediaRepository.start()
         }
     }
 
@@ -421,5 +456,7 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         // "Intervalo razoável" (requisito 11 da 0.3): não consultamos o ContentResolver a
         // cada segundo — só a cada 5 minutos, mais nos gatilhos explícitos.
         const val CALENDAR_REFRESH_INTERVAL_MS = 5 * 60_000L
+
+        const val SPOTIFY_PACKAGE_NAME = "com.spotify.music"
     }
 }

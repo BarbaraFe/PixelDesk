@@ -1,12 +1,13 @@
 package com.pixeldesk.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -14,33 +15,42 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import coil.compose.AsyncImagePainter
+import coil.compose.SubcomposeAsyncImage
 import com.pixeldesk.media.MediaPlaybackState
+import com.pixeldesk.media.MediaPlaybackStatus
 import com.pixeldesk.media.computeLivePosition
 import com.pixeldesk.media.formatMediaTime
 import com.pixeldesk.ui.theme.PixelAmber
 import com.pixeldesk.ui.theme.PixelBorder
+import com.pixeldesk.ui.theme.PixelRed
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
 /**
- * Bloco de mídia — interface visual para o que já está tocando no Android (Spotify,
- * YouTube Music, etc.), nunca um player próprio. Não desenha nada se [media] não estiver
- * disponível (`NO_MEDIA`), então o dashboard volta à aparência normal sozinho.
+ * Bloco de mídia — interface visual para o que já está tocando no Spotify (via Web API),
+ * nunca um player próprio. Não desenha nada se [media] não estiver disponível
+ * (NO_MEDIA), então o dashboard volta à aparência normal sozinho — exceto pelos estados
+ * LOADING/ERROR, tratados explicitamente para nunca deixar a tela "pela metade".
  *
- * [compact] = true para o modo REPOUSO / clima em paisagem: só capa + título + artista +
- * posição, sem controles nem barra de progresso.
+ * 0.6 FIX: a capa agora é carregada por URL via Coil (cache/crossfade prontos da própria
+ * biblioteca), não mais um Bitmap pré-processado — estabilidade em primeiro lugar, como
+ * pedido; o tratamento pixel-art da artwork fica para uma versão futura.
+ *
+ * [compact] = true para o modo REPOUSO: só capa + título + artista + posição, sem
+ * controles nem barra de progresso.
  */
 @Composable
 fun MediaSection(
@@ -54,7 +64,36 @@ fun MediaSection(
     artworkSize: Dp = if (compact) 44.dp else 96.dp,
     modifier: Modifier = Modifier
 ) {
-    if (!media.isAvailable) return
+    when (media.status) {
+        MediaPlaybackStatus.NO_MEDIA -> return
+
+        MediaPlaybackStatus.LOADING -> {
+            if (compact) return
+            Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("SPOTIFY", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+                Spacer(Modifier.height(6.dp))
+                Text("CARREGANDO...", style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
+            }
+            return
+        }
+
+        MediaPlaybackStatus.ERROR -> {
+            if (compact) return
+            Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("SPOTIFY", style = MaterialTheme.typography.labelSmall, color = PixelRed)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "MÍDIA TEMPORARIAMENTE INDISPONÍVEL",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = PixelTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+            }
+            return
+        }
+
+        MediaPlaybackStatus.PLAYING, MediaPlaybackStatus.PAUSED -> Unit
+    }
 
     val position = computeLivePosition(media, nowMillis)
 
@@ -64,7 +103,7 @@ fun MediaSection(
             .clickable { onOpenSource() },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MediaArtwork(media = media, size = artworkSize)
+        MediaArtwork(artworkUrl = media.artworkUrl, size = artworkSize)
 
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
 
@@ -149,30 +188,46 @@ private fun MediaProgressBar(position: Long, duration: Long, modifier: Modifier 
     }
 }
 
+// Dessatura a capa (ColorMatrix com saturação baixa) para ficar mais discreta/monocromática,
+// sem processamento pesado — é um ColorFilter aplicado no desenho, não um recálculo de
+// bitmap a cada frame. Mantém a estabilidade em primeiro lugar (a transformação pixel-art
+// "de verdade" fica para uma versão futura, quando estiver madura, como pedido
+// explicitamente nesta correção).
+private val desaturateFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
+
 /**
- * Mostra a artwork já processada (pixel art) pelo `ArtworkProcessor`, com
- * `FilterQuality.None` para o upscale ficar "quadriculado" de propósito, reforçando a
- * estética em vez de suavizar. Sem artwork disponível, cai no ícone padrão do sistema —
- * nunca quebra a interface.
+ * Mostra a artwork carregada por URL via Coil — com cache e crossfade prontos da própria
+ * biblioteca. Sem URL disponível, em carregamento, ou em caso de erro, cai no ícone
+ * pixel art padrão do sistema (via `SubcomposeAsyncImage`, que permite compor de acordo
+ * com o estado real do carregamento) — nunca deixa um espaço vazio ou quebrado na tela.
  */
 @Composable
-private fun MediaArtwork(media: MediaPlaybackState, size: Dp) {
-    val bitmap = media.artwork
-    if (bitmap != null) {
-        val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-        Image(
-            bitmap = imageBitmap,
-            contentDescription = null,
-            filterQuality = FilterQuality.None,
-            modifier = Modifier.size(size)
-        )
-    } else {
+private fun MediaArtwork(artworkUrl: String?, size: Dp) {
+    if (artworkUrl.isNullOrBlank()) {
         MediaPlaceholderIcon(modifier = Modifier.size(size))
+        return
+    }
+
+    SubcomposeAsyncImage(
+        model = artworkUrl,
+        contentDescription = null,
+        modifier = Modifier.size(size)
+    ) {
+        when (painter.state) {
+            is AsyncImagePainter.State.Success -> Image(
+                painter = painter,
+                contentDescription = null,
+                colorFilter = desaturateFilter,
+                modifier = Modifier.size(size)
+            )
+            else -> MediaPlaceholderIcon(modifier = Modifier.size(size))
+        }
     }
 }
 
 // Grade 8x8 lembrando uma nota musical estilizada — mesmo princípio do WeatherIcon:
-// pixel art desenhada à mão, sem emoji, sem assets externos.
+// pixel art desenhada à mão, sem emoji, sem assets externos. Usada quando não há
+// artwork disponível.
 private val PLACEHOLDER_PATTERN = listOf(
     "00001100",
     "00001100",
