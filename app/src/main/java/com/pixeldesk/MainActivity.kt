@@ -119,7 +119,6 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             settings = uiState.settings,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
-                            mediaAccessGranted = uiState.mediaAccessGranted,
                             onBack = { showSettings = false },
                             onActiveBrightnessChange = viewModel::setActiveBrightness,
                             onRestBrightnessChange = viewModel::setRestBrightness,
@@ -130,10 +129,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onWeatherCityChange = viewModel::setWeatherCity,
                             onWeatherUpdateIntervalChange = viewModel::setWeatherUpdateInterval,
-                            onOrientationModeChange = viewModel::setOrientationMode,
-                            onRequestMediaAccess = {
-                                startActivity(viewModel.requestMediaAccessIntent())
-                            }
+                            onOrientationModeChange = viewModel::setOrientationMode
                         )
                     }
 

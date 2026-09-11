@@ -11,8 +11,8 @@ android {
         applicationId = "com.pixeldesk"
         minSdk = 24
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.6"
+        versionCode = 10
+        versionName = "0.6-diagnostico-B"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

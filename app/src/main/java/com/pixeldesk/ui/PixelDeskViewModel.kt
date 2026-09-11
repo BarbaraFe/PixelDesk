@@ -45,8 +45,7 @@ data class PixelDeskUiState(
     // Novidade da 0.5:
     val timer: DeskTimer = DeskTimer(),
     // Novidade da 0.6:
-    val media: MediaPlaybackState = MediaPlaybackState(),
-    val mediaAccessGranted: Boolean = false
+    val media: MediaPlaybackState = MediaPlaybackState()
 )
 
 /**
@@ -207,7 +206,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(media = media) }
             }
         }
-        _uiState.update { it.copy(mediaAccessGranted = mediaRepository.hasNotificationAccess()) }
         mediaRepository.start()
     }
 
@@ -282,8 +280,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         }
         applyTimerTransition { TimerController.tick(persistedTimer, System.currentTimeMillis()) }
 
-        val granted = mediaRepository.hasNotificationAccess()
-        _uiState.update { it.copy(mediaAccessGranted = granted) }
         mediaRepository.start()
     }
 
@@ -308,9 +304,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
             // Sem app instalado para abrir, ou qualquer outra falha — não quebra o dashboard.
         }
     }
-
-    /** Abre a tela do sistema onde a usuária concede acesso a notificações (requisito de mídia). */
-    fun requestMediaAccessIntent(): Intent = mediaRepository.notificationAccessSettingsIntent()
 
     // ---- Timer (0.5 FIX: redesenhado — duração em HORAS/MINUTOS/SEGUNDOS, com REINICIAR) ----
 
