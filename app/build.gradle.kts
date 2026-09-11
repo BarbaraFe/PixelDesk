@@ -1,7 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// 0.6 FIX: lê Client ID/Redirect URI do local.properties (nunca commitado — já está no
+// .gitignore padrão do Android) em vez de hardcoded no código-fonte. Se as chaves não
+// existirem ainda (ex.: build limpo antes de configurar o Spotify), cai em strings
+// vazias — SpotifyConfig.isConfigured() trata isso sem quebrar o app.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+val spotifyClientId: String = localProperties.getProperty("SPOTIFY_CLIENT_ID", "")
+val spotifyRedirectUri: String = localProperties.getProperty("SPOTIFY_REDIRECT_URI", "pixeldesk://spotify/callback")
 
 android {
     namespace = "com.pixeldesk"
@@ -12,9 +27,12 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 10
-        versionName = "0.6-diagnostico-B"
+        versionName = "0.6-fix"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
+        buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"$spotifyRedirectUri\"")
     }
 
     buildTypes {
@@ -40,6 +58,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
@@ -71,6 +90,14 @@ dependencies {
     // Novidades da 0.2:
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
     implementation("androidx.datastore:datastore-preferences:1.0.0")
+
+    // Novidades da 0.6 FIX:
+    // - security-crypto: EncryptedSharedPreferences, para os tokens do Spotify nunca
+    //   ficarem em texto simples.
+    // - coil-compose: carregamento de imagem por URL (artwork do Spotify), com
+    //   cache/crossfade prontos — evita reimplementar isso na mão.
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("io.coil-kt:coil-compose:2.6.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")

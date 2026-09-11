@@ -15,6 +15,26 @@ class MediaPlaybackStateTest {
     }
 
     @Test
+    fun `carregando nao conta como disponivel`() {
+        val state = MediaPlaybackState(status = MediaPlaybackStatus.LOADING)
+        assertFalse(state.isAvailable)
+        assertTrue(state.hasVisibleContent)
+    }
+
+    @Test
+    fun `erro nao conta como disponivel`() {
+        val state = MediaPlaybackState(status = MediaPlaybackStatus.ERROR)
+        assertFalse(state.isAvailable)
+        assertTrue(state.hasVisibleContent)
+    }
+
+    @Test
+    fun `sem midia nao tem conteudo visivel`() {
+        val state = MediaPlaybackState()
+        assertFalse(state.hasVisibleContent)
+    }
+
+    @Test
     fun `tocando esta disponivel e tocando`() {
         val state = MediaPlaybackState(status = MediaPlaybackStatus.PLAYING)
         assertTrue(state.isAvailable)

@@ -1,7 +1,9 @@
 package com.pixeldesk
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -36,11 +38,13 @@ import com.pixeldesk.ui.theme.PixelDeskTheme
  * [PixelDeskViewModel] (sobrevive à recriação da Activity). Esta classe continua com
  * responsabilidades bem pontuais: preparar a Window (tela sempre ligada +
  * BrightnessController — preservado desde a 0.1), registrar o launcher de permissão do
- * calendário, aplicar a orientação configurada e decidir qual tela mostrar. O acesso a
- * mídia (0.6) não usa launcher de permissão — é um acesso especial concedido via
- * Ajustes do sistema, aberto por [android.content.Intent] direto (ver `requestMediaAccessIntent`).
+ * calendário, aplicar a orientação configurada, receber o retorno do login do Spotify
+ * (deep link — 0.6 FIX, substitui por completo o NotificationListenerService da 0.6
+ * original) e decidir qual tela mostrar.
  */
 class MainActivity : ComponentActivity() {
+
+    private lateinit var viewModelRef: PixelDeskViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,9 +59,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             PixelDeskTheme {
                 val viewModel: PixelDeskViewModel = viewModel()
+                viewModelRef = viewModel
 
                 LaunchedEffect(viewModel) {
                     viewModel.attachWindow(brightnessController)
+                    // Se a Activity foi aberta a partir do deep link do Spotify (ex.: app
+                    // estava fechado durante o login), processa aqui também.
+                    intent?.data?.let { viewModel.handleSpotifyRedirect(it) }
                 }
 
                 // Mecanismo oficial de permissão do Android — este launcher só dispara o
@@ -69,8 +77,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.markCalendarPermissionRequested()
                 }
 
-                // Atualiza calendário/clima/timer quando o app volta ao foreground, sem
-                // depender de fechar/abrir o app (preservado da 0.3/0.4).
+                // Atualiza calendário/clima/timer/mídia quando o app volta ao foreground,
+                // sem depender de fechar/abrir o app (preservado da 0.3/0.4).
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner, viewModel) {
                     val observer = LifecycleEventObserver { _, event ->
@@ -84,10 +92,10 @@ class MainActivity : ComponentActivity() {
 
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-                // Aplica a orientação configurada (novo na 0.5). O manifest declara
-                // configChanges para orientação/tamanho de tela, então isso NÃO recria a
-                // Activity — apenas gira a janela; o Compose recompõe sozinho ao detectar
-                // a mudança via LocalConfiguration dentro de Dashboard.kt.
+                // Aplica a orientação configurada. O manifest declara configChanges para
+                // orientação/tamanho de tela, então isso NÃO recria a Activity — apenas
+                // gira a janela; o Compose recompõe sozinho via LocalConfiguration em
+                // Dashboard.kt. Preservado da 0.5: girar não afeta timer nem mídia.
                 LaunchedEffect(uiState.settings.orientationMode) {
                     requestedOrientation = when (uiState.settings.orientationMode) {
                         OrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
@@ -119,6 +127,7 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             settings = uiState.settings,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
+                            spotifyAuthState = uiState.spotifyAuthState,
                             onBack = { showSettings = false },
                             onActiveBrightnessChange = viewModel::setActiveBrightness,
                             onRestBrightnessChange = viewModel::setRestBrightness,
@@ -129,7 +138,14 @@ class MainActivity : ComponentActivity() {
                             },
                             onWeatherCityChange = viewModel::setWeatherCity,
                             onWeatherUpdateIntervalChange = viewModel::setWeatherUpdateInterval,
-                            onOrientationModeChange = viewModel::setOrientationMode
+                            onOrientationModeChange = viewModel::setOrientationMode,
+                            onConnectSpotify = {
+                                val url = viewModel.connectSpotify()
+                                if (url != null) {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
+                            },
+                            onDisconnectSpotify = { viewModel.disconnectSpotify() }
                         )
                     }
 
@@ -175,6 +191,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Chamado quando a Activity JÁ está em memória e recebe um novo Intent (caso comum:
+     * o app estava aberto em background durante o login do Spotify no navegador). Sem
+     * isso, apenas o caminho de `onCreate` cobriria o retorno do deep link.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.let { uri ->
+            if (::viewModelRef.isInitialized) {
+                viewModelRef.handleSpotifyRedirect(uri)
             }
         }
     }

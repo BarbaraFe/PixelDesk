@@ -1,16 +1,17 @@
 package com.pixeldesk.media
 
-import android.graphics.Bitmap
-
 /**
  * Estado da mídia em reprodução, já traduzido para um modelo próprio do PixelDesk — a UI
- * nunca fala com `MediaController`/`MediaMetadata`/`PlaybackState` do Android diretamente,
- * só com isto (requisito de arquitetura da 0.6).
+ * nunca fala com a Spotify Web API (nem com nenhum outro provider futuro) diretamente,
+ * só com isto.
  *
- * [positionMillis]/[positionUpdatedAtMillis]/[playbackSpeed] são os três campos que
- * permitem calcular a posição "ao vivo" sem consultar o sistema a cada segundo (ver
- * [computeLivePosition] em MediaFormat.kt) — a mesma filosofia já usada no timer
- * (horário absoluto, não um contador que decrementa sozinho).
+ * 0.6 FIX: [artworkUrl] substitui o antigo `Bitmap` — a capa agora vem por URL da Web
+ * API, carregada pela UI via Coil (com cache/placeholder/erro próprios da biblioteca).
+ *
+ * [progressMillis]/[progressUpdatedAtMillis] são os dois campos que permitem estimar a
+ * posição "ao vivo" entre uma consulta e outra, sem precisar consultar a API a cada
+ * segundo (ver [computeLivePosition] em MediaFormat.kt) — mesmo princípio já usado no
+ * timer (horário absoluto, nunca um contador que decrementa sozinho).
  */
 data class MediaPlaybackState(
     val status: MediaPlaybackStatus = MediaPlaybackStatus.NO_MEDIA,
@@ -18,12 +19,20 @@ data class MediaPlaybackState(
     val artist: String? = null,
     val album: String? = null,
     val durationMillis: Long = 0L,
-    val positionMillis: Long = 0L,
-    val positionUpdatedAtMillis: Long = 0L,
-    val playbackSpeed: Float = 1f,
-    val artwork: Bitmap? = null,
-    val packageName: String? = null
+    val progressMillis: Long = 0L,
+    val progressUpdatedAtMillis: Long = 0L,
+    val artworkUrl: String? = null,
+    val deviceName: String? = null,
+    val lastUpdatedMillis: Long = 0L
 ) {
-    val isAvailable: Boolean get() = status != MediaPlaybackStatus.NO_MEDIA
+    val isAvailable: Boolean get() = status == MediaPlaybackStatus.PLAYING || status == MediaPlaybackStatus.PAUSED
     val isPlaying: Boolean get() = status == MediaPlaybackStatus.PLAYING
+
+    /**
+     * true sempre que [MediaSection] tem algo para desenhar (inclusive LOADING/ERROR) —
+     * diferente de [isAvailable], que só é true com uma música de verdade tocando/pausada.
+     * Os layouts usam isto para decidir se reservam espaço para o bloco de mídia no modo
+     * ATIVO; o modo REPOUSO continua usando [isAvailable] (não mostra LOADING/ERROR lá).
+     */
+    val hasVisibleContent: Boolean get() = status != MediaPlaybackStatus.NO_MEDIA
 }

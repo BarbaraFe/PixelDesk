@@ -27,6 +27,7 @@ import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.ui.theme.PixelBorder
+import com.pixeldesk.ui.theme.ClockTextStyleCompact
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.weather.WeatherUiState
@@ -64,7 +65,7 @@ fun LandscapeActiveContent(
     onOpenMediaSource: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (media.isAvailable) {
+    if (media.hasVisibleContent) {
         LandscapeMediaActiveContent(
             time = time,
             dateLine = dateLine,
@@ -100,7 +101,7 @@ fun LandscapeActiveContent(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom
         ) {
-            Text(text = time, style = MaterialTheme.typography.titleLarge, color = PixelTextPrimary)
+            Text(text = time, style = ClockTextStyleCompact, color = PixelTextPrimary)
             Spacer(Modifier.width(16.dp))
             Text(
                 text = dateLine,
@@ -195,7 +196,7 @@ private fun LandscapeMediaActiveContent(
             .padding(horizontal = 28.dp, vertical = 16.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text(text = time, style = MaterialTheme.typography.titleLarge, color = PixelTextPrimary)
+            Text(text = time, style = ClockTextStyleCompact, color = PixelTextPrimary)
             Spacer(Modifier.width(16.dp))
             Text(
                 text = dateLine,
@@ -285,7 +286,7 @@ fun LandscapeRestContent(
         horizontalArrangement = Arrangement.spacedBy(32.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = time, style = MaterialTheme.typography.titleLarge, color = PixelTextPrimary)
+        Text(text = time, style = ClockTextStyleCompact, color = PixelTextPrimary)
 
         if (media.isAvailable) {
             MediaMiniLine(media = media, nowMillis = nowMillis)

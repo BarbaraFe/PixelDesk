@@ -825,8 +825,8 @@ class DashboardUiTest {
             title = "TARARARARAM",
             artist = "ARTISTA",
             durationMillis = 228_000L,
-            positionMillis = 134_000L,
-            positionUpdatedAtMillis = System.currentTimeMillis()
+            progressMillis = 134_000L,
+            progressUpdatedAtMillis = System.currentTimeMillis()
         )
 
         composeTestRule.setContent {
@@ -974,5 +974,73 @@ class DashboardUiTest {
         composeTestRule.onNodeWithText("MÚSICA").performClick()
 
         assert(opened) { "onOpenMediaSource deveria ter sido chamado ao tocar no título" }
+    }
+
+    @Test
+    fun midiaCarregandoMostraTextoDeCarregamento() {
+        val loading = MediaPlaybackState(status = com.pixeldesk.media.MediaPlaybackStatus.LOADING)
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = loading,
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("CARREGANDO...").assertExists()
+    }
+
+    @Test
+    fun midiaComErroMostraMensagemSemQuebrarODashboard() {
+        val error = MediaPlaybackState(status = com.pixeldesk.media.MediaPlaybackStatus.ERROR)
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = emptyList(),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.NotConfigured,
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = error,
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("MÍDIA TEMPORARIAMENTE INDISPONÍVEL").assertExists()
     }
 }
