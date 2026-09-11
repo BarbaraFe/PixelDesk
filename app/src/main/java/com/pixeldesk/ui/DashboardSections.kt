@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -376,28 +375,16 @@ fun TimerSection(
                     color = if (timer.status == TimerStatus.RUNNING) PixelAmber else PixelTextPrimary
                 )
                 Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Row {
                     RetroTextAction(
                         text = if (timer.status == TimerStatus.RUNNING) "▶ PAUSAR" else "▶ CONTINUAR",
                         color = PixelAmber,
-                        onClick = { if (timer.status == TimerStatus.RUNNING) onPause() else onResume() },
-                        modifier = Modifier.weight(1f)
+                        onClick = { if (timer.status == TimerStatus.RUNNING) onPause() else onResume() }
                     )
-                    RetroTextAction(
-                        text = "↻ REINICIAR",
-                        color = PixelTextSecondary,
-                        onClick = onRestart,
-                        modifier = Modifier.weight(1f)
-                    )
-                    RetroTextAction(
-                        text = "✕ CANCELAR",
-                        color = PixelTextSecondary,
-                        onClick = onCancel,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Spacer(Modifier.width(20.dp))
+                    RetroTextAction(text = "↻ REINICIAR", color = PixelTextSecondary, onClick = onRestart)
+                    Spacer(Modifier.width(20.dp))
+                    RetroTextAction(text = "✕ CANCELAR", color = PixelTextSecondary, onClick = onCancel)
                 }
             }
         }
@@ -425,15 +412,10 @@ fun TimerMiniLine(timer: DeskTimer) {
  * (via IntrinsicSize), sem precisar estimar por contagem de caracteres.
  */
 @Composable
-fun RetroTextAction(
-    text: String,
-    color: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun RetroTextAction(text: String, color: Color, onClick: () -> Unit) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = Modifier
+            .width(IntrinsicSize.Min)
             .clickable { onClick() }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally

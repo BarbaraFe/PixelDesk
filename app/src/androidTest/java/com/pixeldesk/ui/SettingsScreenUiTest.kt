@@ -28,7 +28,7 @@ class SettingsScreenUiTest {
                         nightModeEnabled = false
                     ),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -38,7 +38,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -58,7 +59,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(restAfterMs = 30_000L),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -68,7 +69,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -88,7 +90,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(nightModeEnabled = false),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -98,7 +100,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -117,7 +120,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = { backCalled = true },
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -127,7 +130,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -147,7 +151,7 @@ class SettingsScreenUiTest {
                         weatherUpdateIntervalMs = 30 * 60_000L
                     ),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -157,7 +161,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -175,7 +180,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(weatherUpdateIntervalMs = 30 * 60_000L),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -185,7 +190,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = { novoValor = it },
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -203,7 +209,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(orientationMode = OrientationMode.PORTRAIT),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -213,7 +219,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -232,7 +239,7 @@ class SettingsScreenUiTest {
                 SettingsScreen(
                     settings = UserSettings(orientationMode = OrientationMode.AUTO),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -242,7 +249,8 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = { novoValor = it },
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
@@ -253,13 +261,13 @@ class SettingsScreenUiTest {
     }
 
     @Test
-    fun mostraAcessoDeMidiaPermitido() {
+    fun mostraStatusConectadoDoSpotify() {
         composeTestRule.setContent {
             PixelDeskTheme {
                 SettingsScreen(
                     settings = UserSettings(),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -269,27 +277,27 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = {}
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
                 )
             }
         }
 
-        // "PERMITIDO" aparece duas vezes quando calendário E mídia estão liberados
-        // (uma linha para cada) — confere a contagem em vez de buscar um nó único.
-        composeTestRule.onAllNodesWithText("PERMITIDO").assertCountEquals(2)
-        composeTestRule.onNodeWithText("MÍDIA").assertExists()
+        composeTestRule.onNodeWithText("SPOTIFY").assertExists()
+        composeTestRule.onNodeWithText("CONECTADO").assertExists()
+        composeTestRule.onNodeWithText("DESCONECTAR").assertExists()
     }
 
     @Test
-    fun tocarEmAcessoDeMidiaNaoAutorizadoChamaOnRequestMediaAccess() {
-        var requested = false
+    fun tocarEmConectarSpotifyChamaOnConnectSpotify() {
+        var connected = false
 
         composeTestRule.setContent {
             PixelDeskTheme {
                 SettingsScreen(
                     settings = UserSettings(),
                     calendarPermissionGranted = true,
-                    mediaAccessGranted = false,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.NOT_CONNECTED,
                     onBack = {},
                     onActiveBrightnessChange = {},
                     onRestBrightnessChange = {},
@@ -299,13 +307,72 @@ class SettingsScreenUiTest {
                     onWeatherCityChange = {},
                     onWeatherUpdateIntervalChange = {},
                     onOrientationModeChange = {},
-                    onRequestMediaAccess = { requested = true }
+                    onConnectSpotify = { connected = true },
+                    onDisconnectSpotify = {}
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("NÃO AUTORIZADO — TOQUE PARA PEDIR").performClick()
+        composeTestRule.onNodeWithText("NÃO CONECTADO").assertExists()
+        composeTestRule.onNodeWithText("CONECTAR SPOTIFY").performClick()
 
-        assert(requested) { "onRequestMediaAccess deveria ter sido chamado" }
+        assert(connected) { "onConnectSpotify deveria ter sido chamado" }
+    }
+
+    @Test
+    fun tocarEmDesconectarChamaOnDisconnectSpotify() {
+        var disconnected = false
+
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(),
+                    calendarPermissionGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.CONNECTED,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {},
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = { disconnected = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("DESCONECTAR").performClick()
+
+        assert(disconnected) { "onDisconnectSpotify deveria ter sido chamado" }
+    }
+
+    @Test
+    fun sessaoExpiradaOfereceConectarNovamente() {
+        composeTestRule.setContent {
+            PixelDeskTheme {
+                SettingsScreen(
+                    settings = UserSettings(),
+                    calendarPermissionGranted = true,
+                    spotifyAuthState = com.pixeldesk.spotify.SpotifyAuthState.TOKEN_EXPIRED,
+                    onBack = {},
+                    onActiveBrightnessChange = {},
+                    onRestBrightnessChange = {},
+                    onRestAfterMsChange = {},
+                    onNightModeChange = {},
+                    onRequestCalendarPermission = {},
+                    onWeatherCityChange = {},
+                    onWeatherUpdateIntervalChange = {},
+                    onOrientationModeChange = {},
+                    onConnectSpotify = {},
+                    onDisconnectSpotify = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("SESSÃO EXPIRADA").assertExists()
+        composeTestRule.onNodeWithText("CONECTAR SPOTIFY").assertExists()
     }
 }

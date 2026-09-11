@@ -32,8 +32,10 @@ import androidx.compose.ui.unit.dp
 import com.pixeldesk.config.AppConfig
 import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserSettings
+import com.pixeldesk.spotify.SpotifyAuthState
 import com.pixeldesk.ui.theme.PixelBorder
 import com.pixeldesk.ui.theme.PixelAmber
+import com.pixeldesk.ui.theme.PixelRed
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
@@ -41,13 +43,14 @@ import com.pixeldesk.ui.theme.PixelTextSecondary
  * Tela de configurações. Segue a mesma estética retrô do Dashboard: fundo escuro,
  * tipografia monospace, blocos e linhas finas — sem componentes Material 3 chamativos.
  *
- * Novidade da 0.5: seção ORIENTAÇÃO (automática/vertical/horizontal). As seções DISPLAY,
- * CLIMA e CALENDÁRIO seguem a organização já estabelecida na 0.4.
+ * 0.6 FIX: a seção MÍDIA (acesso a notificações) virou SPOTIFY (conectar/desconectar via
+ * OAuth Authorization Code with PKCE) — a abordagem antiga foi removida por completo.
  */
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
     calendarPermissionGranted: Boolean,
+    spotifyAuthState: SpotifyAuthState,
     onBack: () -> Unit,
     onActiveBrightnessChange: (Float) -> Unit,
     onRestBrightnessChange: (Float) -> Unit,
@@ -56,7 +59,9 @@ fun SettingsScreen(
     onRequestCalendarPermission: () -> Unit,
     onWeatherCityChange: (String) -> Unit,
     onWeatherUpdateIntervalChange: (Long) -> Unit,
-    onOrientationModeChange: (OrientationMode) -> Unit
+    onOrientationModeChange: (OrientationMode) -> Unit,
+    onConnectSpotify: () -> Unit,
+    onDisconnectSpotify: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -208,6 +213,41 @@ fun SettingsScreen(
             onClick = { onOrientationModeChange(OrientationMode.LANDSCAPE) }
         )
 
+        Spacer(Modifier.height(36.dp))
+
+        SectionHeader("SPOTIFY")
+
+        Spacer(Modifier.height(16.dp))
+
+        when (spotifyAuthState) {
+            SpotifyAuthState.CONNECTED -> {
+                SettingRow(label = "STATUS", value = "CONECTADO", onTap = {})
+                Spacer(Modifier.height(10.dp))
+                RetroTextAction(text = "DESCONECTAR", color = PixelRed, onClick = onDisconnectSpotify)
+            }
+
+            SpotifyAuthState.CONNECTING -> {
+                SettingRow(label = "STATUS", value = "CONECTANDO...", onTap = {})
+            }
+
+            SpotifyAuthState.TOKEN_EXPIRED -> {
+                SettingRow(label = "STATUS", value = "SESSÃO EXPIRADA", onTap = {})
+                Spacer(Modifier.height(10.dp))
+                RetroTextAction(text = "CONECTAR SPOTIFY", color = PixelAmber, onClick = onConnectSpotify)
+            }
+
+            SpotifyAuthState.ERROR -> {
+                SettingRow(label = "STATUS", value = "ERRO AO CONECTAR", onTap = {})
+                Spacer(Modifier.height(10.dp))
+                RetroTextAction(text = "TENTAR NOVAMENTE", color = PixelAmber, onClick = onConnectSpotify)
+            }
+
+            SpotifyAuthState.NOT_CONNECTED -> {
+                SettingRow(label = "STATUS", value = "NÃO CONECTADO", onTap = {})
+                Spacer(Modifier.height(10.dp))
+                RetroTextAction(text = "CONECTAR SPOTIFY", color = PixelAmber, onClick = onConnectSpotify)
+            }
+        }
     }
 }
 
