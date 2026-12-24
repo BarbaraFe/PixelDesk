@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,8 +61,8 @@ class MainActivity : ComponentActivity() {
         val brightnessController = BrightnessController(window)
 
         setContent {
-            PixelDeskTheme {
-                val viewModel: PixelDeskViewModel = viewModel()
+            val viewModel: PixelDeskViewModel = viewModel()
+            PixelDeskTheme(light = viewModel.light) {
                 viewModelRef = viewModel
 
                 LaunchedEffect(viewModel) {
@@ -126,6 +129,17 @@ class MainActivity : ComponentActivity() {
                 val showPermissionPrompt =
                     !uiState.calendarPermissionGranted && !uiState.settings.calendarPermissionRequested
 
+                val fullPanel = viewModel.immersive && !showSettings && !showAgenda &&
+                    !showCreateTimer && !showPermissionPrompt
+                LaunchedEffect(fullPanel, viewModel.light) {
+                    val bars = WindowCompat.getInsetsController(window, window.decorView)
+                    bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    bars.isAppearanceLightStatusBars = viewModel.light
+                    bars.isAppearanceLightNavigationBars = viewModel.light
+                    if (fullPanel) bars.hide(WindowInsetsCompat.Type.systemBars())
+                    else bars.show(WindowInsetsCompat.Type.systemBars())
+                }
+
                 when {
                     showPermissionPrompt -> {
                         PermissionScreen(
@@ -140,6 +154,15 @@ class MainActivity : ComponentActivity() {
 
                     showSettings -> {
                         SettingsScreen(
+                            light = viewModel.light,
+                            onTheme = viewModel::changeTheme,
+                            mascotEnabled = viewModel.mascotEnabled,
+                            onMascot = viewModel::changeMascot,
+                            immersive = viewModel.immersive,
+                            onImmersive = viewModel::changeImmersive,
+                            calendars = viewModel.sources,
+                            selection = viewModel.selection,
+                            onSelect = viewModel::chooseSources,
                             settings = uiState.settings,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
                             spotifyAuthState = uiState.spotifyAuthState,
@@ -192,6 +215,7 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         Dashboard(
                             state = uiState.deviceState,
+                            mascotEnabled = viewModel.mascotEnabled,
                             todayEvents = uiState.todayEvents,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
                             weather = uiState.weather,

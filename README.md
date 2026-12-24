@@ -1,11 +1,18 @@
 # PixelDesk
 
-**1.0.0-rc1 · versão candidata para validação no Galaxy A11**
+**1.0.0-rc2 · versão candidata para validação no Galaxy A11**
 
 ### Painel e tarefas
 
-Em pé, role para ver os blocos abaixo do relógio. Na horizontal, cada coluna tem
-rolagem própria. Toque em TAREFAS para abrir a semana, nas setas para mudar de
+O ponto laranja percorre a órbita do relógio uma vez por hora e marca os minutos.
+O painel fica fixo em ambas as orientações. A faixa de mídia fica no rodapé.
+Toque na agenda para ver os demais eventos. Use as setas para trocar de página.
+Em Configurações, escolha o fundo, ative/desative o mascote P.I.X. e o modo imersivo em Aparência; escolha as fontes da agenda em Calendários. O gesto da borda exibe temporariamente as barras do Android.
+O app lê calendários disponíveis no Android e guarda a seleção localmente.
+Cadastre categorias em Categorias. Ao renomear uma categoria, as tarefas são
+atualizadas. Ao removê-la, as tarefas ficam sem categoria.
+
+Toque em TAREFAS para abrir a semana, nas setas para mudar de
 semana e no dia para selecionar a data. Use + Tarefa para cadastrar uma atividade
 com categoria opcional e repetição semanal. Toque no título dentro da semana
 para editar ou excluir. A conclusão vale só para a data marcada. A edição e a
@@ -383,5 +390,5 @@ A autenticação e os controles ainda exigem validação com a conta real.
 | 0.1 – 0.5.2 | Relógio, calendário, clima, timer, layout responsivo, redesign visual |
 | 0.6 | Media Center (versão original, com NotificationListenerService — descontinuada) |
 | 0.6 FIX | Spotify Web API (OAuth PKCE), remoção do NotificationListenerService, fix de layout, fonte pixelada  |
-| 1.0.0-rc1 | Planner semanal, relógio em matriz de pixels, revisão do Spotify e CI |
+| 1.0.0-rc2 | Planner semanal, relógio em matriz de pixels, revisão do Spotify e CI |
 

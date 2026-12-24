@@ -107,4 +107,13 @@ class AgendaStateTest {
     fun `formatCountdown nunca fica negativo`() {
         assertEquals("00:00:00", AgendaState.formatCountdown(-5_000L))
     }
+
+    @Test fun filterByCalendarIdEvenWithDuplicateNames() {
+        val one = CalendarEvent(1L, "A", 1L, 2L, false, "Agenda", 11L)
+        val two = one.copy(id = 2L, calendarId = 12L)
+        val items = listOf(one, two)
+        assertEquals(items, items.forCalendars(null))
+        assertEquals(listOf(two), items.forCalendars(setOf(12L)))
+        assertEquals(emptyList<CalendarEvent>(), items.forCalendars(emptySet()))
+    }
 }

@@ -32,7 +32,7 @@ val PixelTypography = Typography(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 18.sp,
-        letterSpacing = 4.sp
+        letterSpacing = 1.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = PixelFontFamily,
@@ -46,7 +46,7 @@ val PixelTypography = Typography(
         fontFamily = PixelFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
-        letterSpacing = 3.sp
+        letterSpacing = 1.sp
     )
 )
 

@@ -27,6 +27,7 @@ class CalendarManager(private val context: Context) {
 
         val projection = arrayOf(
             CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.CALENDAR_ID,
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END,
@@ -50,6 +51,7 @@ class CalendarManager(private val context: Context) {
             "${CalendarContract.Instances.BEGIN} ASC"
         )?.use { cursor ->
             val idIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
+            val sourceIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
             val titleIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
             val beginIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
             val endIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
@@ -67,6 +69,7 @@ class CalendarManager(private val context: Context) {
                 events.add(
                     CalendarEvent(
                         id = cursor.getLong(idIdx),
+                        calendarId = cursor.getLong(sourceIdx),
                         title = title,
                         startTime = cursor.getLong(beginIdx),
                         endTime = cursor.getLong(endIdx),
@@ -78,5 +81,17 @@ class CalendarManager(private val context: Context) {
         }
 
         return events
+    }
+
+    fun sources(): List<CalendarSource> {
+        val rows = mutableListOf<CalendarSource>()
+        val columns = arrayOf(CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME)
+        context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, columns,
+            null, null, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME + " ASC")?.use { c ->
+            while (c.moveToNext()) rows += CalendarSource(c.getLong(0),
+                c.getString(1) ?: "Calendário", c.getString(2).orEmpty())
+        }
+        return rows
     }
 }

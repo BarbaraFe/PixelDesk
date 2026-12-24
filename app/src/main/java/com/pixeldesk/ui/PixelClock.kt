@@ -29,6 +29,8 @@ private val digits = arrayOf(
 
 @Composable
 internal fun PixelClock(time: String, modifier: Modifier = Modifier) {
+    val accent = PixelAmber
+    val ink = PixelTextPrimary
     Canvas(modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(25f / 7)
         .semantics { text = AnnotatedString(time) }) {
         val cell = minOf(size.width / 25, size.height / 7)
@@ -36,13 +38,13 @@ internal fun PixelClock(time: String, modifier: Modifier = Modifier) {
         var x = 0
         for (c in time) {
             if (c == ':') {
-                for (y in listOf(2, 4)) drawRect(PixelAmber, Offset(cell * x, cell * y), dot)
+                for (y in listOf(2, 4)) drawRect(accent, Offset(cell * x, cell * y), dot)
                 x += 2
             } else {
                 val rows = digits[c.digitToInt()]
                 rows.forEachIndexed { y, bits ->
                     for (i in 0..4) if ((bits and (16 shr i)) != 0)
-                        drawRect(PixelTextPrimary, Offset((x + i) * cell, y * cell), dot)
+                        drawRect(ink, Offset((x + i) * cell, y * cell), dot)
                 }
                 x += 6
             }

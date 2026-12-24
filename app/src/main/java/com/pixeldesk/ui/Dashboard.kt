@@ -31,16 +31,12 @@ import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.weather.WeatherUiState
 
-/**
- * Tela principal do PixelDesk: relógio + data + agenda + clima + timer + mídia, com
- * layouts dedicados para retrato ([PortraitActiveContent]/[PortraitRestContent]) e
- * paisagem ([LandscapeActiveContent]/[LandscapeRestContent]) — este composable só decide
- * qual usar (via [LocalConfiguration]) e desenha o que é comum aos dois: a textura de
- * fundo, a engrenagem, a detecção de toque, e o overlay de "timer finalizado".
- *
- * Spotify Web API. Lógica de brilho, inatividade,
- * calendário, clima, timer e mídia continua fora daqui.
- */
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.pixeldesk.ui.theme.*
+
 @Composable
 fun Dashboard(
     state: DeviceState,
@@ -62,122 +58,58 @@ fun Dashboard(
     onMediaPlayPause: () -> Unit,
     onMediaNext: () -> Unit,
     onMediaPrevious: () -> Unit,
-    onOpenMediaSource: () -> Unit
+    onOpenMediaSource: () -> Unit,
+    mascotEnabled: Boolean = true
 ) {
     val interact by rememberUpdatedState(onInteraction)
     val clock by rememberClock()
+    val now by rememberNowMillis()
+    val active = state == DeviceState.ATIVO
     PlannerDialog()
-    val nowMillis by rememberNowMillis()
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    interact()
+    BoxWithConstraints(Modifier.fillMaxSize().background(PixelBackground)
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                interact()
+            }
+        }) {
+        val wide = maxWidth > maxHeight
+        val density = LocalDensity.current
+        val factor = if (wide) minOf(maxWidth / 600.dp, maxHeight / 302.dp)
+            else minOf(maxWidth / 320.dp, maxHeight / 548.dp)
+        CompositionLocalProvider(LocalDensity provides Density(
+            density.density * factor.coerceIn(.55f, 1.15f), density.fontScale.coerceAtMost(1.15f))) {
+            val face: @Composable () -> Unit = {
+                ClockFace(clock.time, clock.dateLine, weather, active, onRefreshWeather, onOpenSettings)
+            }
+            val agenda: @Composable () -> Unit = {
+                DeskAgenda(todayEvents, calendarPermissionGranted, now, active, onOpenAgenda, onOpenSettings)
+            }
+            val tasks: @Composable () -> Unit = { PlannerSection(now, active) }
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (mascotEnabled) {
+                        SmilingBot(active, media.isPlaying)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    if (!wide && timer.status in listOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) {
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        DeskText("PIXELDESK", Modifier.weight(1f), 12, PixelTextSecondary)
+                    }
+                    TimerStrip(timer, active, onCreateTimer, onPauseTimer, onResumeTimer, onRestartTimer, onCancelTimer)
+                    if (active) Action("⚙", "Configurações", onOpenSettings)
+                }
+                Box(Modifier.weight(1f)) {
+                    if (wide) LandscapePanel(face, agenda, tasks) else PortraitPanel(face, agenda, tasks)
+                }
+                if (media.hasVisibleContent) {
+                    Rule()
+                    MediaSection(media, now, onMediaPlayPause, onMediaNext, onMediaPrevious,
+                        onOpenMediaSource, compact = !active, wide = wide)
                 }
             }
-    ) {
-        ScreenTexture(modifier = Modifier.fillMaxSize())
-
-        if (state == DeviceState.ATIVO && timer.status != TimerStatus.FINISHED) {
-            Text(
-                text = "⚙",
-                style = MaterialTheme.typography.titleLarge,
-                color = PixelTextSecondary,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .zIndex(1f)
-                    .size(44.dp)
-                    .clickable { onOpenSettings() }.padding(10.dp)
-            )
-        }
-
-        if (isLandscape) {
-            when (state) {
-                DeviceState.ATIVO -> LandscapeActiveContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    onOpenAgenda = onOpenAgenda,
-                    onOpenSettings = onOpenSettings,
-                    onRefreshWeather = onRefreshWeather,
-                    onCreateTimer = onCreateTimer,
-                    onPauseTimer = onPauseTimer,
-                    onResumeTimer = onResumeTimer,
-                    onRestartTimer = onRestartTimer,
-                    onCancelTimer = onCancelTimer,
-                    onMediaPlayPause = onMediaPlayPause,
-                    onMediaNext = onMediaNext,
-                    onMediaPrevious = onMediaPrevious,
-                    onOpenMediaSource = onOpenMediaSource,
-                    modifier = Modifier.fillMaxSize().padding(top = 36.dp)
-                )
-
-                DeviceState.REPOUSO -> LandscapeRestContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-        } else {
-            when (state) {
-                DeviceState.ATIVO -> PortraitActiveContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    onOpenAgenda = onOpenAgenda,
-                    onOpenSettings = onOpenSettings,
-                    onRefreshWeather = onRefreshWeather,
-                    onCreateTimer = onCreateTimer,
-                    onPauseTimer = onPauseTimer,
-                    onResumeTimer = onResumeTimer,
-                    onRestartTimer = onRestartTimer,
-                    onCancelTimer = onCancelTimer,
-                    onMediaPlayPause = onMediaPlayPause,
-                    onMediaNext = onMediaNext,
-                    onMediaPrevious = onMediaPrevious,
-                    onOpenMediaSource = onOpenMediaSource,
-                    modifier = Modifier.fillMaxSize().padding(top = 36.dp)
-                )
-
-                DeviceState.REPOUSO -> PortraitRestContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-        }
-
-        // Overlay de "timer finalizado": aparece por cima de qualquer layout/modo, e só
-        // some quando a usuária tocar em DISPENSAR (nunca sozinho).
-        if (timer.status == TimerStatus.FINISHED) {
-            TimerFinishedOverlay(onDismiss = onDismissTimer)
+            if (timer.status == TimerStatus.FINISHED) TimerFinishedOverlay(onDismissTimer)
         }
     }
 }

@@ -87,12 +87,30 @@ jobs:
           trap 'adb emu kill || true' EXIT
           ui=com.pixeldesk.ui
           cases="$ui.PixelClockTest,$ui.PlannerPersistenceTest,$ui.DashboardUiTest#midiaTocandoMostraTituloArtistaEControles,$ui.DashboardUiTest#midiaComErroMostraMensagemSemQuebrarODashboard"
-          ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases"
+          panel="$ui.DashboardUiTest#fixedPanelDark,$ui.DashboardUiTest#fixedPanelLight"
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases,$panel,$ui.SettingsScreenUiTest" -Pandroid.testInstrumentationRunnerArguments.capturePanel=true
+          cp -r app/build/reports/androidTests vertical
+          adb shell settings put system user_rotation 1
+          ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$panel" -Pandroid.testInstrumentationRunnerArguments.capturePanel=true
+          adb pull /sdcard/Pictures/PixelDesk previews
+          test -f previews/branco-vertical.png
+          test -f previews/preto-horizontal.png
+      - name: Capturas do painel com dados de teste
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v6
+        with:
+          name: PixelDesk-telas
+          path: previews/
+          retention-days: 10
       - name: Relatório do emulador
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v6
         with:
           name: testes-android
-          path: app/build/reports/androidTests/
+          path: |
+            app/build/reports/androidTests/
+            vertical/
           retention-days: 10
           if-no-files-found: ignore

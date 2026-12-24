@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import com.pixeldesk.calendar.CalendarSource
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,197 +67,210 @@ fun SettingsScreen(
     onWeatherUpdateIntervalChange: (Long) -> Unit,
     onOrientationModeChange: (OrientationMode) -> Unit,
     onConnectSpotify: () -> Unit,
-    onDisconnectSpotify: () -> Unit
+    onDisconnectSpotify: () -> Unit,
+    light: Boolean = false,
+    onTheme: (Boolean) -> Unit = {},
+    calendars: List<CalendarSource> = emptyList(),
+    selection: Set<Long>? = null,
+    onSelect: (Set<Long>?) -> Unit = {},
+    mascotEnabled: Boolean = true,
+    onMascot: (Boolean) -> Unit = {},
+    immersive: Boolean = true,
+    onImmersive: (Boolean) -> Unit = {}
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onBack() }
-                .padding(vertical = 8.dp)
-        ) {
-            Text(
-                text = "← CONFIGURAÇÕES",
-                style = MaterialTheme.typography.titleLarge,
-                color = PixelTextPrimary
-            )
-        }
+    var page by rememberSaveable { mutableStateOf("") }
+    val pages = listOf("APARÊNCIA", "BRILHO", "REPOUSO", "ORIENTAÇÃO",
+        "CALENDÁRIOS", "CATEGORIAS", "CLIMA", "SPOTIFY")
+    fun back() { if (page.isEmpty()) onBack() else page = "" }
+    BackHandler { back() }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        .padding(horizontal = 16.dp, vertical = 6.dp)) {
+        DeskText(if (page.isEmpty()) "← CONFIGURAÇÕES" else "←  $page",
+            Modifier.fillMaxWidth().clickable { back() }.padding(vertical = 12.dp), 16)
+        Rule()
+        Spacer(Modifier.height(8.dp))
+        when (page) {
+            "" -> {
+                pages.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { title ->
+                            Row(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp)
+                                .background(PixelBorder.copy(alpha = .42f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                                .clickable { page = title }.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                DeskText(title, Modifier.weight(1f), 12)
+                                DeskText("›", points = 18, color = PixelAmber)
+                            }
+                        }
+                    }
+                }
+            }
+            "APARÊNCIA" -> {
+                OrientationOption("FUNDO PRETO", !light) { onTheme(false) }
+                OrientationOption("FUNDO BRANCO", light) { onTheme(true) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mascote P.I.X.", Modifier.weight(1f), color = PixelTextPrimary)
+                    Switch(mascotEnabled, onMascot)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Modo imersivo", Modifier.weight(1f), color = PixelTextPrimary)
+                    Switch(immersive, onImmersive)
+                }
+            }
+            "BRILHO" -> {
+                RetroSlider(
+                    label = "BRILHO ATIVO",
+                    valuePercentText = "${(settings.activeBrightness * 100).toInt()}%",
+                    progress = normalize(
+                        settings.activeBrightness,
+                        AppConfig.MIN_ACTIVE_BRIGHTNESS,
+                        AppConfig.MAX_ACTIVE_BRIGHTNESS
+                    ),
+                    onProgressChange = { progress ->
+                        onActiveBrightnessChange(
+                            denormalize(progress, AppConfig.MIN_ACTIVE_BRIGHTNESS, AppConfig.MAX_ACTIVE_BRIGHTNESS)
+                        )
+                    }
+                )
 
-        Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(28.dp))
 
-        SectionHeader("DISPLAY")
-
-        Spacer(Modifier.height(16.dp))
-
-        RetroSlider(
-            label = "BRILHO ATIVO",
-            valuePercentText = "${(settings.activeBrightness * 100).toInt()}%",
-            progress = normalize(
-                settings.activeBrightness,
-                AppConfig.MIN_ACTIVE_BRIGHTNESS,
-                AppConfig.MAX_ACTIVE_BRIGHTNESS
-            ),
-            onProgressChange = { progress ->
-                onActiveBrightnessChange(
-                    denormalize(progress, AppConfig.MIN_ACTIVE_BRIGHTNESS, AppConfig.MAX_ACTIVE_BRIGHTNESS)
+                RetroSlider(
+                    label = "BRILHO REPOUSO",
+                    valuePercentText = "${(settings.restBrightness * 100).toInt()}%",
+                    progress = normalize(
+                        settings.restBrightness,
+                        AppConfig.MIN_REST_BRIGHTNESS,
+                        AppConfig.MAX_REST_BRIGHTNESS
+                    ),
+                    onProgressChange = { progress ->
+                        onRestBrightnessChange(
+                            denormalize(progress, AppConfig.MIN_REST_BRIGHTNESS, AppConfig.MAX_REST_BRIGHTNESS)
+                        )
+                    }
                 )
             }
-        )
+            "REPOUSO" -> {
+                SettingRow(
+                    label = "TEMPO DE REPOUSO",
+                    value = formatRestDuration(settings.restAfterMs),
+                    onTap = {
+                        val options = AppConfig.REST_DURATION_OPTIONS_MS
+                        val currentIndex = options.indexOf(settings.restAfterMs).let { if (it == -1) 1 else it }
+                        val nextIndex = (currentIndex + 1) % options.size
+                        onRestAfterMsChange(options[nextIndex])
+                    }
+                )
 
-        Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(20.dp))
 
-        RetroSlider(
-            label = "BRILHO REPOUSO",
-            valuePercentText = "${(settings.restBrightness * 100).toInt()}%",
-            progress = normalize(
-                settings.restBrightness,
-                AppConfig.MIN_REST_BRIGHTNESS,
-                AppConfig.MAX_REST_BRIGHTNESS
-            ),
-            onProgressChange = { progress ->
-                onRestBrightnessChange(
-                    denormalize(progress, AppConfig.MIN_REST_BRIGHTNESS, AppConfig.MAX_REST_BRIGHTNESS)
+                SettingRow(
+                    label = "MODO NOTURNO",
+                    value = if (settings.nightModeEnabled) "LIGADO (22:00–07:00)" else "DESLIGADO",
+                    onTap = { onNightModeChange(!settings.nightModeEnabled) }
                 )
             }
-        )
+            "CLIMA" -> {
+                WeatherCityField(
+                    currentCity = settings.weatherCity,
+                    onCommit = onWeatherCityChange
+                )
 
-        Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(20.dp))
 
-        SettingRow(
-            label = "TEMPO DE REPOUSO",
-            value = formatRestDuration(settings.restAfterMs),
-            onTap = {
-                val options = AppConfig.REST_DURATION_OPTIONS_MS
-                val currentIndex = options.indexOf(settings.restAfterMs).let { if (it == -1) 1 else it }
-                val nextIndex = (currentIndex + 1) % options.size
-                onRestAfterMsChange(options[nextIndex])
+                SettingRow(
+                    label = "ATUALIZAÇÃO",
+                    value = formatWeatherInterval(settings.weatherUpdateIntervalMs),
+                    onTap = {
+                        val options = AppConfig.WEATHER_UPDATE_INTERVAL_OPTIONS_MS
+                        val currentIndex = options.indexOf(settings.weatherUpdateIntervalMs).let { if (it == -1) 1 else it }
+                        val nextIndex = (currentIndex + 1) % options.size
+                        onWeatherUpdateIntervalChange(options[nextIndex])
+                    }
+                )
             }
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        SettingRow(
-            label = "MODO NOTURNO",
-            value = if (settings.nightModeEnabled) "LIGADO (22:00–07:00)" else "DESLIGADO",
-            onTap = { onNightModeChange(!settings.nightModeEnabled) }
-        )
-
-        Spacer(Modifier.height(36.dp))
-
-        SectionHeader("CLIMA")
-
-        Spacer(Modifier.height(16.dp))
-
-        WeatherCityField(
-            currentCity = settings.weatherCity,
-            onCommit = onWeatherCityChange
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        SettingRow(
-            label = "ATUALIZAÇÃO",
-            value = formatWeatherInterval(settings.weatherUpdateIntervalMs),
-            onTap = {
-                val options = AppConfig.WEATHER_UPDATE_INTERVAL_OPTIONS_MS
-                val currentIndex = options.indexOf(settings.weatherUpdateIntervalMs).let { if (it == -1) 1 else it }
-                val nextIndex = (currentIndex + 1) % options.size
-                onWeatherUpdateIntervalChange(options[nextIndex])
+            "CALENDÁRIOS" -> {
+                if (!calendarPermissionGranted) {
+                    SettingRow("ACESSO", "TOQUE PARA PERMITIR", onRequestCalendarPermission)
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(selection == null, { onSelect(if (it) null else emptySet()) })
+                        DeskText("TODOS", Modifier.weight(1f))
+                        TextButton({ onSelect(emptySet()) }) { Text("Limpar") }
+                    }
+                    if (calendars.isEmpty()) DeskText("Nenhum calendário local encontrado.", points = 12)
+                    else PagedRows(calendars, 54) { calendar ->
+                        val enabled = selection == null || calendar.id in selection
+                        val toggle: () -> Unit = {
+                            val previous = selection ?: calendars.map { it.id }.toSet()
+                            onSelect(if (enabled) previous - calendar.id else previous + calendar.id)
+                        }
+                        Row(Modifier.fillMaxWidth().clickable(onClick = toggle), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(enabled, { toggle() })
+                            Column(Modifier.weight(1f)) {
+                                DeskText(calendar.name)
+                                DeskText(calendar.account, points = 11, color = PixelTextSecondary)
+                            }
+                        }
+                    }
+                }
             }
-        )
-
-        Spacer(Modifier.height(36.dp))
-
-        SectionHeader("CALENDÁRIO")
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingRow(
-            label = "ACESSO",
-            value = if (calendarPermissionGranted) "PERMITIDO" else "NÃO AUTORIZADO — TOQUE PARA PEDIR",
-            onTap = { if (!calendarPermissionGranted) onRequestCalendarPermission() }
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        // Preparado para o futuro: por enquanto o PixelDesk sempre considera todos os
-        // calendários visíveis do aparelho — sem seleção nesta versão.
-        SettingRow(
-            label = "CALENDÁRIOS",
-            value = "TODOS",
-            onTap = {}
-        )
-
-        Spacer(Modifier.height(36.dp))
-
-        SectionHeader("ORIENTAÇÃO")
-
-        Spacer(Modifier.height(16.dp))
-
-        OrientationOption(
-            label = "AUTOMÁTICA",
-            selected = settings.orientationMode == OrientationMode.AUTO,
-            onClick = { onOrientationModeChange(OrientationMode.AUTO) }
-        )
-        Spacer(Modifier.height(10.dp))
-        OrientationOption(
-            label = "VERTICAL",
-            selected = settings.orientationMode == OrientationMode.PORTRAIT,
-            onClick = { onOrientationModeChange(OrientationMode.PORTRAIT) }
-        )
-        Spacer(Modifier.height(10.dp))
-        OrientationOption(
-            label = "HORIZONTAL",
-            selected = settings.orientationMode == OrientationMode.LANDSCAPE,
-            onClick = { onOrientationModeChange(OrientationMode.LANDSCAPE) }
-        )
-
-        Spacer(Modifier.height(36.dp))
-
-        SectionHeader("SPOTIFY")
-
-        Spacer(Modifier.height(16.dp))
-
-        if (SpotifyConfig.CLIENT_ID.isBlank() &&
-            spotifyAuthState != SpotifyAuthState.CONNECTED &&
-            spotifyAuthState != SpotifyAuthState.CONNECTING) {
-            SpotifyClientField()
-        }
-        when (spotifyAuthState) {
-            SpotifyAuthState.CONNECTED -> {
-                SettingRow(label = "STATUS", value = "CONECTADO", onTap = {})
+            "CATEGORIAS" -> CategorySettings()
+            "ORIENTAÇÃO" -> {
+                OrientationOption(
+                    label = "AUTOMÁTICA",
+                    selected = settings.orientationMode == OrientationMode.AUTO,
+                    onClick = { onOrientationModeChange(OrientationMode.AUTO) }
+                )
                 Spacer(Modifier.height(10.dp))
-                RetroTextAction(text = "DESCONECTAR", color = PixelRed, onClick = onDisconnectSpotify)
-            }
-
-            SpotifyAuthState.CONNECTING -> {
-                SettingRow(label = "STATUS", value = "CONECTANDO...", onTap = {})
-                RetroTextAction(text = "CANCELAR LOGIN", color = PixelAmber, onClick = onDisconnectSpotify)
-            }
-
-            SpotifyAuthState.TOKEN_EXPIRED -> {
-                SettingRow(label = "STATUS", value = "SESSÃO EXPIRADA", onTap = {})
+                OrientationOption(
+                    label = "VERTICAL",
+                    selected = settings.orientationMode == OrientationMode.PORTRAIT,
+                    onClick = { onOrientationModeChange(OrientationMode.PORTRAIT) }
+                )
                 Spacer(Modifier.height(10.dp))
-                RetroTextAction(text = "CONECTAR SPOTIFY", color = PixelAmber, onClick = onConnectSpotify)
+                OrientationOption(
+                    label = "HORIZONTAL",
+                    selected = settings.orientationMode == OrientationMode.LANDSCAPE,
+                    onClick = { onOrientationModeChange(OrientationMode.LANDSCAPE) }
+                )
             }
+            "SPOTIFY" -> {
+                if (SpotifyConfig.CLIENT_ID.isBlank() &&
+                    spotifyAuthState != SpotifyAuthState.CONNECTED &&
+                    spotifyAuthState != SpotifyAuthState.CONNECTING) {
+                    SpotifyClientField()
+                }
+                when (spotifyAuthState) {
+                    SpotifyAuthState.CONNECTED -> {
+                        SettingRow(label = "STATUS", value = "CONECTADO", onTap = {})
+                        Spacer(Modifier.height(10.dp))
+                        RetroTextAction(text = "DESCONECTAR", color = PixelRed, onClick = onDisconnectSpotify)
+                    }
 
-            SpotifyAuthState.ERROR -> {
-                SettingRow(label = "STATUS", value = "ERRO AO CONECTAR", onTap = {})
-                Spacer(Modifier.height(10.dp))
-                RetroTextAction(text = "TENTAR NOVAMENTE", color = PixelAmber, onClick = onConnectSpotify)
-            }
+                    SpotifyAuthState.CONNECTING -> {
+                        SettingRow(label = "STATUS", value = "CONECTANDO...", onTap = {})
+                        RetroTextAction(text = "CANCELAR LOGIN", color = PixelAmber, onClick = onDisconnectSpotify)
+                    }
 
-            SpotifyAuthState.NOT_CONNECTED -> {
-                SettingRow(label = "STATUS", value = "NÃO CONECTADO", onTap = {})
-                Spacer(Modifier.height(10.dp))
-                RetroTextAction(text = "CONECTAR SPOTIFY", color = PixelAmber, onClick = onConnectSpotify)
+                    SpotifyAuthState.TOKEN_EXPIRED -> {
+                        SettingRow(label = "STATUS", value = "SESSÃO EXPIRADA", onTap = {})
+                        Spacer(Modifier.height(10.dp))
+                        RetroTextAction(text = "CONECTAR SPOTIFY", color = PixelAmber, onClick = onConnectSpotify)
+                    }
+
+                    SpotifyAuthState.ERROR -> {
+                        SettingRow(label = "STATUS", value = "ERRO AO CONECTAR", onTap = {})
+                        Spacer(Modifier.height(10.dp))
+                        RetroTextAction(text = "TENTAR NOVAMENTE", color = PixelAmber, onClick = onConnectSpotify)
+                    }
+
+                    SpotifyAuthState.NOT_CONNECTED -> {
+                        SettingRow(label = "STATUS", value = "NÃO CONECTADO", onTap = {})
+                        Spacer(Modifier.height(10.dp))
+                        RetroTextAction(text = "CONECTAR SPOTIFY", color = PixelAmber, onClick = onConnectSpotify)
+                    }
+                }
             }
         }
     }
@@ -299,7 +316,7 @@ private fun SettingRow(label: String, value: String, onTap: () -> Unit) {
             .fillMaxWidth()
             .clickable { onTap() }
             .border(width = 1.dp, color = PixelBorder)
-            .padding(vertical = 14.dp, horizontal = 16.dp)
+            .padding(vertical = 8.dp, horizontal = 16.dp)
     ) {
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
         Spacer(Modifier.height(6.dp))
@@ -333,7 +350,7 @@ private fun WeatherCityField(currentCity: String, onCommit: (String) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .border(width = 1.dp, color = PixelBorder)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         )
     }
 }
@@ -370,13 +387,13 @@ private fun SpotifyClientField() {
     val focus = LocalFocusManager.current
     var saved by remember { mutableStateOf(SpotifyConfig.clientId(context)) }
     var input by remember { mutableStateOf(saved) }
-    Text("Use apenas o Client ID público do app no Spotify Developer Dashboard. Nunca cole o Client Secret.",
-        color = PixelTextSecondary)
+    DeskText("Use só o ID público, nunca o segredo.", points = 11, color = PixelTextSecondary)
+    Row(verticalAlignment = Alignment.CenterVertically) {
     androidx.compose.material3.OutlinedTextField(
         value = input, onValueChange = { input = it.trim() }, singleLine = true,
         label = { Text("Client ID do Spotify") },
         isError = input.isNotEmpty() && !SpotifyConfig.validId(input),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.weight(1f)
     )
     androidx.compose.material3.TextButton(
         enabled = input != saved && SpotifyConfig.validId(input),
@@ -386,5 +403,6 @@ private fun SpotifyClientField() {
             focus.clearFocus()
         }
     ) { Text(if (input == saved && saved.isNotBlank()) "ID salvo" else "Salvar ID") }
+    }
     Spacer(Modifier.height(8.dp))
 }
