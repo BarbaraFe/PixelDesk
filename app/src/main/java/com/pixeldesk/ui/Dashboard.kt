@@ -2,7 +2,12 @@ package com.pixeldesk.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,7 +38,7 @@ import com.pixeldesk.weather.WeatherUiState
  * qual usar (via [LocalConfiguration]) e desenha o que é comum aos dois: a textura de
  * fundo, a engrenagem, a detecção de toque, e o overlay de "timer finalizado".
  *
- * Novidade da 0.6: mídia (Android MediaSession). Lógica de brilho, inatividade,
+ * Spotify Web API. Lógica de brilho, inatividade,
  * calendário, clima, timer e mídia continua fora daqui.
  */
 @Composable
@@ -59,7 +64,9 @@ fun Dashboard(
     onMediaPrevious: () -> Unit,
     onOpenMediaSource: () -> Unit
 ) {
+    val interact by rememberUpdatedState(onInteraction)
     val clock by rememberClock()
+    PlannerDialog()
     val nowMillis by rememberNowMillis()
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -68,20 +75,24 @@ fun Dashboard(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onInteraction() })
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    interact()
+                }
             }
     ) {
         ScreenTexture(modifier = Modifier.fillMaxSize())
 
-        if (state == DeviceState.ATIVO) {
+        if (state == DeviceState.ATIVO && timer.status != TimerStatus.FINISHED) {
             Text(
                 text = "⚙",
                 style = MaterialTheme.typography.titleLarge,
                 color = PixelTextSecondary,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(20.dp)
-                    .clickable { onOpenSettings() }
+                    .zIndex(1f)
+                    .size(44.dp)
+                    .clickable { onOpenSettings() }.padding(10.dp)
             )
         }
 
@@ -108,7 +119,7 @@ fun Dashboard(
                     onMediaNext = onMediaNext,
                     onMediaPrevious = onMediaPrevious,
                     onOpenMediaSource = onOpenMediaSource,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().padding(top = 36.dp)
                 )
 
                 DeviceState.REPOUSO -> LandscapeRestContent(
@@ -146,7 +157,7 @@ fun Dashboard(
                     onMediaNext = onMediaNext,
                     onMediaPrevious = onMediaPrevious,
                     onOpenMediaSource = onOpenMediaSource,
-                    modifier = Modifier.align(Alignment.Center)
+                    modifier = Modifier.fillMaxSize().padding(top = 36.dp)
                 )
 
                 DeviceState.REPOUSO -> PortraitRestContent(

@@ -21,20 +21,11 @@ import com.pixeldesk.calendar.CalendarEvent
 import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.timer.DeskTimer
 import com.pixeldesk.timer.TimerStatus
-import com.pixeldesk.ui.theme.ClockTextStyle
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.weather.WeatherUiState
 import com.pixeldesk.weather.formatTemperature
 
-/**
- * Layout retrato — relógio, data, agenda, clima, timer (preservados da 0.4/0.5) e agora
- * mídia (0.6). Hierarquia quando há mídia ativa: relógio > mídia (capa/título/artista/
- * controles) > compromisso > timer > clima — as demais informações continuam visíveis,
- * só ficam abaixo (requisito: "não esconder completamente as outras informações"). Como
- * isso deixa a tela mais alta que a viewport em telas pequenas, a coluna vira rolável só
- * quando há mídia — sem mídia, o comportamento é idêntico ao da 0.5 (sem rolagem).
- */
 @Composable
 fun PortraitActiveContent(
     time: String,
@@ -60,16 +51,16 @@ fun PortraitActiveContent(
     modifier: Modifier = Modifier
 ) {
     val timerActive = timer.status == TimerStatus.RUNNING || timer.status == TimerStatus.PAUSED
-    val scrollModifier = if (media.hasVisibleContent) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    val scrollModifier = Modifier.verticalScroll(rememberScrollState())
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .then(scrollModifier)
-            .padding(24.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = time, style = ClockTextStyle, color = PixelTextPrimary)
+        PixelClock(time)
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = dateLine, style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
 
@@ -96,6 +87,9 @@ fun PortraitActiveContent(
             onOpenAgenda = onOpenAgenda,
             onOpenSettings = onOpenSettings
         )
+
+        DashboardDivider()
+        PlannerSection(nowMillis)
 
         // Timer, só quando ativo (fica entre compromisso e clima).
         if (timerActive) {
@@ -154,10 +148,10 @@ fun PortraitRestContent(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = time, style = ClockTextStyle, color = PixelTextPrimary)
+        PixelClock(time)
 
         Spacer(modifier = Modifier.height(10.dp))
 
