@@ -228,6 +228,7 @@ fun SettingsScreen(
 
             SpotifyAuthState.CONNECTING -> {
                 SettingRow(label = "STATUS", value = "CONECTANDO...", onTap = {})
+                RetroTextAction(text = "CANCELAR LOGIN", color = PixelAmber, onClick = onDisconnectSpotify)
             }
 
             SpotifyAuthState.TOKEN_EXPIRED -> {
@@ -238,6 +239,10 @@ fun SettingsScreen(
 
             SpotifyAuthState.ERROR -> {
                 SettingRow(label = "STATUS", value = "ERRO AO CONECTAR", onTap = {})
+                if (!com.pixeldesk.spotify.SpotifyConfig.isConfigured()) {
+                    Text("Este APK foi gerado sem o Client ID do Spotify. Configure SPOTIFY_CLIENT_ID e gere outro APK.",
+                        color = PixelTextSecondary)
+                }
                 Spacer(Modifier.height(10.dp))
                 RetroTextAction(text = "TENTAR NOVAMENTE", color = PixelAmber, onClick = onConnectSpotify)
             }

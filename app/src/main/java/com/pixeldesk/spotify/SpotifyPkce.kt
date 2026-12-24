@@ -2,7 +2,8 @@ package com.pixeldesk.spotify
 
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * Implementação do PKCE (Proof Key for Code Exchange) usado pelo fluxo OAuth do Spotify.
@@ -13,6 +14,7 @@ import java.util.Base64
  * exatamente para permitir OAuth seguro em apps públicos (mobile/desktop) sem precisar
  * de um segredo embutido no APK.
  */
+@OptIn(ExperimentalEncodingApi::class)
 object SpotifyPkce {
 
     private const val VERIFIER_LENGTH = 64
@@ -31,7 +33,7 @@ object SpotifyPkce {
     /** code_challenge = BASE64URL(SHA-256(code_verifier)), sem padding — exatamente como a RFC exige. */
     fun generateCodeChallenge(codeVerifier: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(codeVerifier.toByteArray(Charsets.US_ASCII))
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+        return Base64.UrlSafe.encode(digest).trimEnd('=')
     }
 
     /** Monta a URL de autorização do Spotify com os parâmetros do PKCE. */
@@ -60,6 +62,6 @@ object SpotifyPkce {
     fun generateState(random: SecureRandom = SecureRandom()): String {
         val bytes = ByteArray(16)
         random.nextBytes(bytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        return Base64.UrlSafe.encode(bytes).trimEnd('=')
     }
 }

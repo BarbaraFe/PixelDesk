@@ -29,7 +29,7 @@ class WeatherCacheTest {
     )
 
     @Test
-    fun `clima recebido e salvo e pode ser lido de volta`() = runBlocking {
+    fun clima_recebido_e_salvo_e_pode_ser_lido_de_volta() = runBlocking {
         val cache = WeatherCache(context())
         val data = sampleData()
 
@@ -40,7 +40,7 @@ class WeatherCacheTest {
     }
 
     @Test
-    fun `clima persiste entre instancias diferentes do cache`() = runBlocking {
+    fun clima_persiste_entre_instancias_diferentes_do_cache() = runBlocking {
         val firstInstance = WeatherCache(context())
         firstInstance.save(sampleData())
 
@@ -52,7 +52,7 @@ class WeatherCacheTest {
     }
 
     @Test
-    fun `campos opcionais nulos sao preservados`() = runBlocking {
+    fun campos_opcionais_nulos_sao_preservados() = runBlocking {
         val cache = WeatherCache(context())
         val data = sampleData().copy(feelsLike = null, minTemperature = null, maxTemperature = null)
 
@@ -63,7 +63,7 @@ class WeatherCacheTest {
     }
 
     @Test
-    fun `cache vazio sem nenhum clima salvo retorna null`() = runBlocking {
+    fun cache_vazio_sem_nenhum_clima_salvo_retorna_null() = runBlocking {
         // Usa um Context isolado (não o de aplicação padrão) só para garantir um
         // DataStore realmente vazio nesta verificação pontual.
         val cache = WeatherCache(context())

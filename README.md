@@ -167,8 +167,7 @@ Alterado:
   correção).
 - **Layout paisagem**: o bloco de clima em modo compacto e a tela de criar timer ganharam
   ajustes de espaçamento para nada ficar cortado (herdado da 0.5.2, preservado aqui).
-- **Timer**: comandos (PAUSAR/CONTINUAR, REINICIAR, CANCELAR) e o relógio usam a fonte
-  pixelada dedicada (ver seção 8) em vez de só a tipografia genérica do tema.
+- **Timer** mantém a tipografia legível do sistema. Só o relógio usa dígitos pixelados.
 - **Configurações**: seção MÍDIA (acesso a notificações) → seção SPOTIFY
   (conectar/desconectar).
 
@@ -333,10 +332,10 @@ Cobertura adicionada/ajustada na 0.6 FIX:
 - `SettingsScreenUiTest`: seção SPOTIFY em cada estado (conectado, não conectado, sessão
   expirada), conectar/desconectar.
 
-**Nota**: `SpotifyApiService`, `SpotifyAuthManager` e `SpotifyMediaProvider` dependem de
-rede/Android real e não têm teste unitário JVM dedicado (mesmo padrão já usado para
-`WeatherService`/`CalendarManager` em versões anteriores) — os fluxos de autenticação e
-os códigos de erro (401/403/429) são cobertos pelo checklist manual abaixo.
+Na versão candidata, `SpotifyPlaybackTest` verifica a leitura de uma resposta simulada,
+a consulta alternativa e o tratamento de respostas vazias, 401 e 429. `DeskTaskTest`
+verifica as datas de recorrência e conclusão. `PixelClockTest` cobre a largura em tela estreita.
+A autenticação e os controles ainda exigem validação com a conta real.
 
 ### Checklist de teste manual no Galaxy A11
 

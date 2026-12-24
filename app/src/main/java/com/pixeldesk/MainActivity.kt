@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pixeldesk.brightness.BrightnessController
 import com.pixeldesk.settings.OrientationMode
+import com.pixeldesk.spotify.SpotifyAuthState
 import com.pixeldesk.ui.AgendaScreen
 import com.pixeldesk.ui.CreateTimerScreen
 import com.pixeldesk.ui.Dashboard
@@ -113,6 +114,15 @@ class MainActivity : ComponentActivity() {
                 var showAgenda by remember { mutableStateOf(false) }
                 var showCreateTimer by remember { mutableStateOf(false) }
 
+                var awaitingSpotify by remember { mutableStateOf(false) }
+                LaunchedEffect(uiState.spotifyAuthState) {
+                    if (awaitingSpotify && uiState.spotifyAuthState == SpotifyAuthState.CONNECTED) {
+                        awaitingSpotify = false
+                        showSettings = false
+                        viewModel.onInteraction()
+                    }
+                }
+
                 val showPermissionPrompt =
                     !uiState.calendarPermissionGranted && !uiState.settings.calendarPermissionRequested
 
@@ -147,7 +157,15 @@ class MainActivity : ComponentActivity() {
                             onConnectSpotify = {
                                 val url = viewModel.connectSpotify()
                                 if (url != null) {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    awaitingSpotify = true
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        awaitingSpotify = false
+                                        viewModel.disconnectSpotify()
+                                        android.widget.Toast.makeText(this@MainActivity,
+                                            "Abra o login com um navegador instalado.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             onDisconnectSpotify = { viewModel.disconnectSpotify() }

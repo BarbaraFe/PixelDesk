@@ -15,7 +15,7 @@ class TimerRepositoryTest {
     private fun context(): Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `timer rodando e salvo e restaurado com o horario final intacto`() = runBlocking {
+    fun timer_rodando_e_salvo_e_restaurado_com_o_horario_final_intacto() = runBlocking {
         val repository = TimerRepository(context())
         val running = TimerController.start(durationMillis = 25 * 60_000L, nowMillis = 1_000_000L, id = 42L)
 
@@ -26,7 +26,7 @@ class TimerRepositoryTest {
     }
 
     @Test
-    fun `fechar e reabrir o app calcula o tempo restante correto`() = runBlocking {
+    fun fechar_e_reabrir_o_app_calcula_o_tempo_restante_correto() = runBlocking {
         // Simula exatamente o cenário do requisito: timer de 25min iniciado, "app fechado"
         // (nova instância do repositório, mesmo Context) e reaberto 8min depois.
         val firstSession = TimerRepository(context())
@@ -44,7 +44,7 @@ class TimerRepositoryTest {
     }
 
     @Test
-    fun `timer pausado persiste o tempo restante congelado`() = runBlocking {
+    fun timer_pausado_persiste_o_tempo_restante_congelado() = runBlocking {
         val repository = TimerRepository(context())
         val started = TimerController.start(durationMillis = 10 * 60_000L, nowMillis = 0L)
         val paused = TimerController.pause(started, nowMillis = 3 * 60_000L)
@@ -58,7 +58,7 @@ class TimerRepositoryTest {
     }
 
     @Test
-    fun `cancelar e salvar restaura para IDLE`() = runBlocking {
+    fun cancelar_e_salvar_restaura_para_IDLE() = runBlocking {
         val repository = TimerRepository(context())
         val running = TimerController.start(durationMillis = 60_000L, nowMillis = 0L)
         repository.save(running)

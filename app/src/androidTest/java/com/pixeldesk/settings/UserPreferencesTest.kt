@@ -36,7 +36,7 @@ class UserPreferencesTest {
 
         preferences.setActiveBrightness(0.8f)
 
-        assertEquals(0.8f, preferences.settings.first().activeBrightness)
+        assertEquals(0.8f, preferences.settings.first().activeBrightness, 0.001f)
     }
 
     @Test
@@ -53,8 +53,8 @@ class UserPreferencesTest {
         val secondSession = UserPreferences(context())
         val settings = secondSession.settings.first()
 
-        assertEquals(0.8f, settings.activeBrightness)
-        assertEquals(0.05f, settings.restBrightness)
+        assertEquals(0.8f, settings.activeBrightness, 0.001f)
+        assertEquals(0.05f, settings.restBrightness, 0.001f)
         assertEquals(60_000L, settings.restAfterMs)
         assertEquals(true, settings.nightModeEnabled)
     }
