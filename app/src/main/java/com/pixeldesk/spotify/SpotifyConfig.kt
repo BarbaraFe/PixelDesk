@@ -1,6 +1,7 @@
 package com.pixeldesk.spotify
 
 import com.pixeldesk.BuildConfig
+import android.content.Context
 
 /**
  * Client ID e Redirect URI vêm do `local.properties` (nunca commitado — já está no
@@ -21,5 +22,18 @@ object SpotifyConfig {
         "user-modify-playback-state"
     )
 
-    fun isConfigured(): Boolean = CLIENT_ID.isNotBlank() && REDIRECT_URI.isNotBlank()
+    // A personal build may not have a repository variable. Store only the public
+    // app identifier locally, separate from the encrypted OAuth token store.
+    fun clientId(context: Context): String = CLIENT_ID.ifBlank {
+        context.getSharedPreferences("spotify_app", Context.MODE_PRIVATE)
+            .getString("client_id", null).orEmpty()
+    }
+
+    fun validId(value: String): Boolean = value.matches(Regex("[0-9a-fA-F]{32}"))
+
+    fun saveId(context: Context, value: String) {
+        require(validId(value))
+        context.getSharedPreferences("spotify_app", Context.MODE_PRIVATE)
+            .edit().putString("client_id", value).apply()
+    }
 }

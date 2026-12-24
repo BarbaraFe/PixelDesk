@@ -19,10 +19,11 @@ executa lint. Baixe PixelDesk-debug em Artifacts na execução aprovada. Antes
 de gerar o APK, configure a variável de repositório SPOTIFY_CLIENT_ID em
 Settings → Secrets and variables → Actions → Variables. Use apenas o Client ID
 público. O endereço de retorno padrão é `pixeldesk://spotify/callback`.
-Sem a variável, o build de diagnóstico continua disponível sem login do Spotify.
+Sem a variável, use Configurações → Spotify → Client ID do Spotify → Salvar ID no aparelho.
+Em seguida toque em Conectar Spotify. Nunca informe o Client Secret.
 O APK debug usa assinatura de teste e pode ser incompatível com a instalação atual.
 Para atualizar preservando dados, gere o APK com a mesma chave da versão instalada.
-A execução no aparelho ou emulador é separada da compilação dos testes.
+Nos PRs, o CI executa uma seleção de testes de relógio, tarefas e mídia em emulador.
 
 ## 1. O que é
 
@@ -119,7 +120,7 @@ aparelho até o passo de troca (feito direto com o Spotify via HTTPS).
 `androidx.security:security-crypto` (`EncryptedSharedPreferences`) — nunca DataStore
 comum (não criptografado), nunca log, nunca aparecem em mensagem de erro.
 
-## 6. Configurar seu próprio app Spotify (necessário para compilar com login funcional)
+## 6. Configurar seu próprio app Spotify
 
 1. Acesse [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) e
    crie um app.
@@ -133,8 +134,7 @@ comum (não criptografado), nunca log, nunca aparecem em mensagem de erro.
    ```
 5. `local.properties` já está no `.gitignore` — nunca é commitado.
 
-Sem essa configuração, o app compila e funciona normalmente — só a seção SPOTIFY nas
-configurações mostrará "ERRO AO CONECTAR" ao tentar conectar.
+Como alternativa, informe o Client ID público em Configurações no aparelho.
 
 ## 7. Atualização de mídia
 
@@ -286,7 +286,7 @@ gradle wrapper --gradle-version 8.4 --distribution-type bin
 ```
 
 **Antes de compilar**: configure `local.properties` com seu Client ID do Spotify (seção
-6) — sem isso o app ainda compila, só o login do Spotify não funcionará de verdade.
+6) — sem isso o app ainda compila, configure o Client ID no aparelho antes de conectar.
 
 ## 17. Compilar
 
