@@ -54,14 +54,14 @@ import com.pixeldesk.weather.formatTemperature
 /** Linha divisória fina reutilizada entre os blocos do modo ATIVO. */
 @Composable
 fun DashboardDivider() {
-    Spacer(modifier = Modifier.height(28.dp))
+    Spacer(modifier = Modifier.height(12.dp))
     Box(
         modifier = Modifier
-            .width(160.dp)
+            .fillMaxWidth()
             .height(1.dp)
             .background(PixelBorder)
     )
-    Spacer(modifier = Modifier.height(28.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 }
 
 /**
