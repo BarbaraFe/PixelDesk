@@ -8,7 +8,7 @@ plugins {
 // 0.6 FIX: lê Client ID/Redirect URI do local.properties (nunca commitado — já está no
 // .gitignore padrão do Android) em vez de hardcoded no código-fonte. Se as chaves não
 // existirem ainda (ex.: build limpo antes de configurar o Spotify), cai em strings
-// vazias — SpotifyConfig.isConfigured() trata isso sem quebrar o app.
+// vazias — o Client ID também pode ser informado no aplicativo.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) {

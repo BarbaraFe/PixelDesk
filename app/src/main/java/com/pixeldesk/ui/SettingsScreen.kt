@@ -33,6 +33,8 @@ import com.pixeldesk.config.AppConfig
 import com.pixeldesk.settings.OrientationMode
 import com.pixeldesk.settings.UserSettings
 import com.pixeldesk.spotify.SpotifyAuthState
+import com.pixeldesk.spotify.SpotifyConfig
+import androidx.compose.ui.platform.LocalContext
 import com.pixeldesk.ui.theme.PixelBorder
 import com.pixeldesk.ui.theme.PixelAmber
 import com.pixeldesk.ui.theme.PixelRed
@@ -219,6 +221,11 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        if (SpotifyConfig.CLIENT_ID.isBlank() &&
+            spotifyAuthState != SpotifyAuthState.CONNECTED &&
+            spotifyAuthState != SpotifyAuthState.CONNECTING) {
+            SpotifyClientField()
+        }
         when (spotifyAuthState) {
             SpotifyAuthState.CONNECTED -> {
                 SettingRow(label = "STATUS", value = "CONECTADO", onTap = {})
@@ -239,10 +246,6 @@ fun SettingsScreen(
 
             SpotifyAuthState.ERROR -> {
                 SettingRow(label = "STATUS", value = "ERRO AO CONECTAR", onTap = {})
-                if (!com.pixeldesk.spotify.SpotifyConfig.isConfigured()) {
-                    Text("Este APK foi gerado sem o Client ID do Spotify. Configure SPOTIFY_CLIENT_ID e gere outro APK.",
-                        color = PixelTextSecondary)
-                }
                 Spacer(Modifier.height(10.dp))
                 RetroTextAction(text = "TENTAR NOVAMENTE", color = PixelAmber, onClick = onConnectSpotify)
             }
@@ -359,4 +362,29 @@ private fun formatWeatherInterval(ms: Long): String {
         minutes % 60 == 0L -> "${minutes / 60} horas"
         else -> "$minutes minutos"
     }
+}
+
+@Composable
+private fun SpotifyClientField() {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    var saved by remember { mutableStateOf(SpotifyConfig.clientId(context)) }
+    var input by remember { mutableStateOf(saved) }
+    Text("Use apenas o Client ID público do app no Spotify Developer Dashboard. Nunca cole o Client Secret.",
+        color = PixelTextSecondary)
+    androidx.compose.material3.OutlinedTextField(
+        value = input, onValueChange = { input = it.trim() }, singleLine = true,
+        label = { Text("Client ID do Spotify") },
+        isError = input.isNotEmpty() && !SpotifyConfig.validId(input),
+        modifier = Modifier.fillMaxWidth()
+    )
+    androidx.compose.material3.TextButton(
+        enabled = input != saved && SpotifyConfig.validId(input),
+        onClick = {
+            SpotifyConfig.saveId(context, input)
+            saved = input
+            focus.clearFocus()
+        }
+    ) { Text(if (input == saved && saved.isNotBlank()) "ID salvo" else "Salvar ID") }
+    Spacer(Modifier.height(8.dp))
 }
