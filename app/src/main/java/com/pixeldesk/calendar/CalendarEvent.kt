@@ -12,7 +12,8 @@ data class CalendarEvent(
     val startTime: Long,
     val endTime: Long,
     val allDay: Boolean,
-    val calendarName: String?
+    val calendarName: String?,
+    val calendarId: Long = -1L
 ) {
     /** true se [nowMillis] está entre o início (inclusive) e o fim (exclusive) do evento. */
     fun isOngoing(nowMillis: Long): Boolean = !allDay && nowMillis >= startTime && nowMillis < endTime
@@ -23,3 +24,9 @@ data class CalendarEvent(
     /** true se o evento já terminou. */
     fun isFinished(nowMillis: Long): Boolean = !allDay && nowMillis >= endTime
 }
+
+data class CalendarSource(val id: Long, val name: String, val account: String)
+
+// null means all calendars, including future ones. Empty means none.
+fun List<CalendarEvent>.forCalendars(selection: Set<Long>?): List<CalendarEvent> =
+    if (selection == null) this else filter { it.calendarId in selection }

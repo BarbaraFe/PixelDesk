@@ -4,8 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,6 +51,27 @@ class PlannerModel(app: Application) : AndroidViewModel(app) {
     var draft by mutableStateOf<DeskTask?>(null)
     var deleting by mutableStateOf(false)
 
+    var categories by mutableStateOf(
+        (prefs.getStringSet("categories", null)?.toList() ?: tasks.map { it.category })
+            .filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+    )
+        private set
+
+    fun changeCategory(old: String?, value: String): Boolean {
+        val name = value.trim()
+        if (name.isEmpty() && old == null || name.length > 32 ||
+            categories.any { it != old && it.equals(name, ignoreCase = true) } || loadFailed) return false
+        val updated = if (old == null) tasks else tasks.map {
+            if (it.category.equals(old, ignoreCase = true)) it.copy(category = name) else it
+        }
+        val names = (categories.filterNot { it == old } + listOfNotNull(name.takeIf { it.isNotEmpty() }))
+            .sortedBy { it.lowercase() }
+        prefs.edit().putStringSet("categories", names.toSet()).putString("tasks", encode(updated)).apply()
+        categories = names
+        tasks = updated
+        return true
+    }
+
     fun save(item: DeskTask, remove: Boolean = false) {
         if (loadFailed) return
         val updated = when {
@@ -66,31 +85,43 @@ class PlannerModel(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-internal fun PlannerSection(nowMillis: Long, model: PlannerModel = viewModel()) {
-    val today = Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    val items = model.tasks.filter { it.occursOn(today) }
-    if (model.loadFailed) {
-        Text("Não foi possível ler as tarefas salvas", color = PixelRed)
-        return
+internal fun PlannerSection(nowMillis: Long, active: Boolean, model: PlannerModel = viewModel()) {
+    val day = Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    val tasks = model.tasks.filter { it.occursOn(day) }
+    val pending = tasks.filterNot { day in it.completed }
+    Column(Modifier.fillMaxSize().clickable(enabled = active && !model.loadFailed) { model.selected = day },
+        verticalArrangement = Arrangement.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DeskText("02  /  TAREFAS   ${tasks.size - pending.size}/${tasks.size}", Modifier.weight(1f), 11, PixelAmber)
+            Segments(if (tasks.isEmpty()) 0f else 1f - pending.size.toFloat() / tasks.size,
+                Modifier.width(56.dp).height(8.dp), 12)
+            if (active) DeskText("+", Modifier.padding(start = 10.dp), 17, PixelAmber)
+        }
+        if (pending.isEmpty()) DeskText(when {
+            model.loadFailed -> "Erro ao ler tarefas"
+            tasks.isEmpty() -> "Dia livre"
+            else -> "Tudo feito!"
+        }, points = 15)
+        else pending.take(2).forEach {
+            DeskText("□  " + it.title, points = 13)
+        }
     }
-    TextButton(onClick = { model.selected = today }) {
-        Text("TAREFAS   ${items.count { today in it.completed }}/${items.size}   +", color = PixelAmber)
-    }
-    items.take(3).forEach { TaskRow(it, today, model) { model.selected = today } }
 }
 
 @Composable
-private fun TaskRow(task: DeskTask, date: LocalDate, model: PlannerModel, open: () -> Unit) {
+private fun TaskRow(task: DeskTask, date: LocalDate, model: PlannerModel) {
     val done = date in task.completed
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = done, onCheckedChange = { model.save(task.toggle(date)) })
-        Column(Modifier.weight(1f).clickable(onClick = open).padding(vertical = 8.dp)) {
+        Column(Modifier.weight(1f).clickable { model.draft = task }) {
             Text(task.title, color = if (done) PixelTextSecondary else PixelTextPrimary,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None)
             val detail = listOfNotNull(task.category.takeIf { it.isNotBlank() },
                 if (task.weekly) "Semanal" else null).joinToString(" · ")
-            if (detail.isNotEmpty()) Text(detail, color = PixelTextSecondary, style = MaterialTheme.typography.bodySmall)
+            if (detail.isNotEmpty()) DeskText(detail, points = 11, color = PixelTextSecondary)
         }
+        Action("›", "Editar tarefa") { model.draft = task }
     }
 }
 
@@ -99,75 +130,119 @@ internal fun PlannerDialog(model: PlannerModel = viewModel()) {
     val date = model.selected ?: return
     val draft = model.draft
     val existing = draft != null && model.tasks.any { it.id == draft.id }
+    var picking by remember { mutableStateOf(false) }
     fun back() {
         when {
+            picking -> picking = false
             model.deleting -> model.deleting = false
             draft != null -> model.draft = null
             else -> model.selected = null
         }
     }
-    AlertDialog(
-        onDismissRequest = { back() },
-        containerColor = PixelBackground,
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when {
-                    model.deleting && draft != null ->
-                        Text(if (draft.weekly) "Excluir a série inteira e seu histórico?" else "Excluir esta tarefa?")
-                    draft != null -> {
-                        Text(if (existing) "Editar tarefa" else "Nova tarefa", color = PixelAmber)
-                        OutlinedTextField(draft.title, { model.draft = draft.copy(title = it.take(100)) },
-                            singleLine = true, label = { Text("Tarefa") })
-                        OutlinedTextField(draft.category, { model.draft = draft.copy(category = it.take(32)) },
-                            singleLine = true, label = { Text("Categoria") })
-                        if (!existing) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(draft.weekly, { model.draft = draft.copy(weekly = it) })
-                                Text("Repetir toda semana")
-                            }
-                        } else {
-                            if (draft.weekly) Text("A edição vale para toda a série.")
-                            TextButton(onClick = { model.deleting = true }) { Text("Excluir", color = PixelRed) }
-                        }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { back() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = PixelBackground) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Action("←", "Voltar") { back() }
+                    DeskText(when {
+                        picking -> "Categoria"
+                        draft != null -> if (existing) "Editar tarefa" else "Nova tarefa"
+                        else -> date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    }, Modifier.weight(1f), 14)
+                    if (draft == null) {
+                        Action("‹", "Semana anterior") { model.selected = date.minusWeeks(1) }
+                        Action("›", "Próxima semana") { model.selected = date.plusWeeks(1) }
+                        TextButton({ model.draft = DeskTask(UUID.randomUUID().toString(), "", "", date, false) }) { Text("+ Tarefa") }
+                    } else if (!picking && !model.deleting) {
+                        TextButton(onClick = { model.save(draft.copy(title = draft.title.trim())); model.draft = null },
+                            enabled = draft.title.isNotBlank()) { Text("Salvar") }
                     }
-                    else -> {
+                }
+                when {
+                    draft == null -> {
                         val monday = date.minusDays(date.dayOfWeek.value - 1L)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton({ model.selected = date.minusWeeks(1) }) { Text("‹") }
-                            Text(date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), color = PixelAmber)
-                            TextButton({ model.selected = date.plusWeeks(1) }) { Text("›") }
-                        }
                         Row(Modifier.fillMaxWidth()) {
                             "STQQSSD".forEachIndexed { i, label ->
                                 val day = monday.plusDays(i.toLong())
                                 Text("$label\n${day.dayOfMonth}", Modifier.weight(1f)
-                                    .clickable { model.selected = day }.padding(vertical = 8.dp),
+                                    .clickable { model.selected = day }.padding(vertical = 5.dp),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     color = if (day == date) PixelAmber else PixelTextSecondary)
                             }
                         }
+                        Rule()
                         val items = model.tasks.filter { it.occursOn(date) }
-                        if (items.isEmpty()) Text("Nenhuma tarefa para este dia.")
-                        items.forEach { task -> TaskRow(task, date, model) { model.draft = task } }
+                        if (items.isEmpty()) Text("Nenhuma tarefa para este dia.", Modifier.padding(12.dp))
+                        else key(date) { PagedRows(items, 56) { TaskRow(it, date, model) } }
+                    }
+                    model.deleting -> {
+                        Text(if (draft.weekly) "Excluir a série inteira e seu histórico?" else "Excluir esta tarefa?")
+                        TextButton({ model.save(draft, true); model.draft = null; model.deleting = false }) {
+                            Text("Excluir", color = PixelRed)
+                        }
+                    }
+                    picking -> {
+                        if (model.categories.isEmpty()) Text("Cadastre categorias em Configurações → Categorias.")
+                        PagedRows(listOf("") + model.categories) { name ->
+                            TextButton({ model.draft = draft.copy(category = name); picking = false },
+                                modifier = Modifier.fillMaxWidth()) { DeskText(name.ifBlank { "Sem categoria" }) }
+                        }
+                    }
+                    else -> {
+                        OutlinedTextField(draft.title, { model.draft = draft.copy(title = it.take(100)) },
+                            Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tarefa") })
+                        TextButton({ picking = true }) { DeskText("Categoria · " + draft.category.ifBlank { "Escolher" }, color = PixelAmber) }
+                        if (!existing) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(draft.weekly, { model.draft = draft.copy(weekly = it) })
+                            Text("Repetir toda semana")
+                        } else Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton({ model.deleting = true }) { Text("Excluir", color = PixelRed) }
+                            if (draft.weekly) Text("A edição vale para toda a série.")
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = draft == null || draft.title.isNotBlank() || model.deleting,
-                onClick = {
-                    if (draft == null) model.draft = DeskTask(UUID.randomUUID().toString(), "", "", date, false)
-                    else {
-                        model.save(draft.copy(title = draft.title.trim(), category = draft.category.trim()), model.deleting)
-                        model.deleting = false
-                        model.draft = null
-                    }
-                }) {
-                Text(when { model.deleting -> "Excluir"; draft == null -> "+ Tarefa"; else -> "Salvar" })
-            }
-        },
-        dismissButton = { TextButton({ back() }) { Text(if (draft == null) "Fechar" else "Cancelar") } }
-    )
+        }
+    }
+}
+
+@Composable
+internal fun CategorySettings(model: PlannerModel = viewModel()) {
+    var editing by remember { mutableStateOf<String?>(null) }
+    var value by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    fun reset() {
+        editing = null
+        value = ""
+        error = false
+        deleting = false
+    }
+    if (deleting) {
+        Text("Remover a categoria “$editing”? As tarefas serão mantidas sem categoria.", color = PixelTextPrimary)
+        Row {
+            TextButton({ deleting = false }) { Text("Cancelar") }
+            TextButton({ model.changeCategory(editing, ""); reset() }) { Text("Remover", color = PixelRed) }
+        }
+        return
+    }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(value, { value = it.take(32); error = false }, Modifier.weight(1f),
+            singleLine = true, isError = error, label = { Text(if (editing == null) "Nova categoria" else "Editar") })
+        TextButton({
+            if (model.changeCategory(editing, value)) { reset(); focus.clearFocus() } else error = true
+        }, enabled = value.isNotBlank()) { Text("Salvar") }
+        if (editing != null) Action("×", "Cancelar edição") { reset() }
+    }
+    if (error) Text("Verifique o nome. Categorias repetidas não são permitidas.", color = PixelRed)
+    if (model.categories.isEmpty()) DeskText("Nenhuma categoria cadastrada", Modifier.padding(vertical = 14.dp), 12, PixelTextSecondary)
+    else PagedRows(model.categories) { name ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DeskText(name, Modifier.weight(1f))
+            TextButton({ editing = name; value = name; error = false }) { Text("Editar") }
+            Action("×", "Remover $name") { editing = name; value = name; deleting = true }
+        }
+    }
 }

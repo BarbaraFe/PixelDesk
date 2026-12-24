@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +42,7 @@ fun AgendaScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(16.dp)
     ) {
         Row(
             modifier = Modifier
@@ -68,31 +65,13 @@ fun AgendaScreen(
             color = PixelTextSecondary
         )
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(12.dp))
 
-        if (allDay.isNotEmpty()) {
-            allDay.forEach { event ->
-                Text(
-                    text = "● ${event.title}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelYellow,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-        }
-
-        if (timed.isEmpty() && allDay.isEmpty()) {
-            Text(
-                text = "SEM COMPROMISSOS HOJE",
-                style = MaterialTheme.typography.bodyLarge,
-                color = PixelTextSecondary
-            )
-        } else {
-            timed.forEach { event ->
-                AgendaRow(event)
-                Spacer(Modifier.height(18.dp))
-            }
+        if (events.isEmpty()) DeskText("SEM COMPROMISSOS HOJE")
+        else PagedRows(allDay + timed, rowHeight = 64) { event ->
+            if (event.allDay) Text("● ${event.title}", color = PixelYellow,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            else AgendaRow(event)
         }
     }
 }
@@ -116,7 +95,7 @@ private fun AgendaRow(event: CalendarEvent) {
         Spacer(Modifier.width(16.dp))
 
         Text(
-            text = event.title,
+            text = event.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
             color = PixelTextPrimary
         )

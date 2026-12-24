@@ -44,8 +44,11 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("BRILHO").performClick()
         composeTestRule.onNodeWithText("80%").assertExists()
         composeTestRule.onNodeWithText("5%").assertExists()
+        composeTestRule.onNodeWithText("←  BRILHO").performClick()
+        composeTestRule.onNodeWithText("REPOUSO").performClick()
         composeTestRule.onNodeWithText("30 segundos").assertExists()
         composeTestRule.onNodeWithText("DESLIGADO").assertExists()
     }
@@ -75,6 +78,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("REPOUSO").performClick()
         composeTestRule.onNodeWithText("30 segundos").performClick()
 
         // A opção seguinte a 30_000L na lista de AppConfig.REST_DURATION_OPTIONS_MS é 60_000L (1 minuto).
@@ -106,6 +110,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("REPOUSO").performClick()
         composeTestRule.onNodeWithText("DESLIGADO").performClick()
 
         assert(novoValor == true) { "esperado true, obtido $novoValor" }
@@ -167,6 +172,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("CLIMA").performClick()
         composeTestRule.onNodeWithText("Brasília, DF").assertExists()
         composeTestRule.onNodeWithText("30 minutos").assertExists()
     }
@@ -196,6 +202,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("CLIMA").performClick()
         composeTestRule.onNodeWithText("30 minutos").performClick()
 
         // Próxima opção depois de 30min na lista é 60min (1 hora).
@@ -225,6 +232,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("ORIENTAÇÃO").performClick()
         composeTestRule.onNodeWithText("VERTICAL").assertExists()
         composeTestRule.onNodeWithText("HORIZONTAL").assertExists()
         composeTestRule.onNodeWithText("AUTOMÁTICA").assertExists()
@@ -255,6 +263,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("ORIENTAÇÃO").performClick()
         composeTestRule.onNodeWithText("HORIZONTAL").performClick()
 
         assert(novoValor == OrientationMode.LANDSCAPE) { "esperado LANDSCAPE, obtido $novoValor" }
@@ -283,7 +292,8 @@ class SettingsScreenUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("SPOTIFY").assertExists()
+        composeTestRule.onNodeWithText("SPOTIFY").performClick()
+        composeTestRule.onNodeWithText("←  SPOTIFY").assertExists()
         composeTestRule.onNodeWithText("CONECTADO").assertExists()
         composeTestRule.onNodeWithText("DESCONECTAR").assertExists()
     }
@@ -313,6 +323,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("SPOTIFY").performClick()
         composeTestRule.onNodeWithText("NÃO CONECTADO").assertExists()
         composeTestRule.onNodeWithText("CONECTAR SPOTIFY").performClick()
 
@@ -344,6 +355,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("SPOTIFY").performClick()
         composeTestRule.onNodeWithText("DESCONECTAR").performClick()
 
         assert(disconnected) { "onDisconnectSpotify deveria ter sido chamado" }
@@ -372,6 +384,7 @@ class SettingsScreenUiTest {
             }
         }
 
+        composeTestRule.onNodeWithText("SPOTIFY").performClick()
         composeTestRule.onNodeWithText("SESSÃO EXPIRADA").assertExists()
         composeTestRule.onNodeWithText("CONECTAR SPOTIFY").assertExists()
     }

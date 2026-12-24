@@ -1,27 +1,22 @@
 package com.pixeldesk.ui.theme
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 
-// O PixelDesk é sempre escuro por design (não segue o tema claro/escuro do sistema):
-// isso faz parte da identidade de "display retrô" do produto.
-private val PixelDeskColorScheme = darkColorScheme(
-    background = PixelBackground,
-    surface = PixelBackground,
-    primary = PixelAmber,
-    secondary = PixelTextSecondary,
-    tertiary = PixelAmber,
-    onBackground = PixelTextPrimary,
-    onSurface = PixelTextPrimary,
-    error = PixelRed
-)
+internal val LightPanel = staticCompositionLocalOf { false }
 
 @Composable
-fun PixelDeskTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = PixelDeskColorScheme,
-        typography = PixelTypography,
-        content = content
-    )
+fun PixelDeskTheme(light: Boolean = false, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LightPanel provides light) {
+        val scheme = if (light) lightColorScheme() else darkColorScheme()
+        MaterialTheme(
+            colorScheme = scheme.copy(
+                background = PixelBackground, surface = PixelBackground,
+                primary = PixelAmber, secondary = PixelTextSecondary,
+                onBackground = PixelTextPrimary, onSurface = PixelTextPrimary,
+                error = PixelRed, onPrimary = if (light) Color.White else Color.Black
+            ), typography = PixelTypography, content = content
+        )
+    }
 }
