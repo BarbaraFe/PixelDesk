@@ -221,7 +221,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(spotifyAuthState = authState) }
             }
         }
-        mediaRepository.start()
     }
 
     /** Chamado uma vez pela MainActivity, assim que a Window está disponível. */
@@ -297,6 +296,8 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         mediaRepository.start()
     }
 
+    fun onBackground() = mediaRepository.stop()
+
     // ---- Spotify / mídia (0.6 FIX) ----
 
     /** PLAY se estiver pausada, PAUSE se estiver tocando — o botão único de play/pause. */
@@ -328,7 +329,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     fun connectSpotify(): String? = spotifyAuthManager.buildAuthorizationUrl()
 
     fun disconnectSpotify() {
-        mediaRepository.stop()
         spotifyAuthManager.disconnect()
     }
 
@@ -336,7 +336,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     fun handleSpotifyRedirect(uri: android.net.Uri) {
         viewModelScope.launch {
             spotifyAuthManager.handleRedirect(uri)
-            mediaRepository.start()
         }
     }
 

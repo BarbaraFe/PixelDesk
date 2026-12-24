@@ -65,7 +65,10 @@ class MainActivity : ComponentActivity() {
                     viewModel.attachWindow(brightnessController)
                     // Se a Activity foi aberta a partir do deep link do Spotify (ex.: app
                     // estava fechado durante o login), processa aqui também.
-                    intent?.data?.let { viewModel.handleSpotifyRedirect(it) }
+                    intent?.data?.let { uri ->
+                        intent.data = null
+                        viewModel.handleSpotifyRedirect(uri)
+                    }
                 }
 
                 // Mecanismo oficial de permissão do Android — este launcher só dispara o
@@ -84,6 +87,8 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_START) {
                             viewModel.onResumeFromForeground()
+                        } else if (event == Lifecycle.Event.ON_STOP) {
+                            viewModel.onBackground()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -205,6 +210,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         intent.data?.let { uri ->
             if (::viewModelRef.isInitialized) {
+                intent.data = null
                 viewModelRef.handleSpotifyRedirect(uri)
             }
         }

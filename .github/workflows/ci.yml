@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.event.pull_request.head.ref || github.ref }}
+  group: android-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -27,6 +27,11 @@ jobs:
           java-version: '17'
           cache: gradle
       - run: chmod +x ./gradlew
+      - name: Conferir configuração do Spotify
+        run: |
+          if [ -z "$SPOTIFY_CLIENT_ID" ]; then
+            echo "::warning::SPOTIFY_CLIENT_ID ausente. Este APK de teste fica sem login do Spotify."
+          fi
       - name: Compilar o aplicativo
         run: ./gradlew assembleDebug
       - name: Executar testes unitários

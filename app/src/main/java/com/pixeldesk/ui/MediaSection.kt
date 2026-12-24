@@ -61,11 +61,17 @@ fun MediaSection(
     onPrevious: () -> Unit,
     onOpenSource: () -> Unit,
     compact: Boolean = false,
-    artworkSize: Dp = if (compact) 44.dp else 96.dp,
+    artworkSize: Dp = if (compact) 44.dp else 58.dp,
     modifier: Modifier = Modifier
 ) {
     when (media.status) {
-        MediaPlaybackStatus.NO_MEDIA -> return
+        MediaPlaybackStatus.NO_MEDIA -> {
+            if (!compact && media.message != null) {
+                Text(media.message, modifier.clickable(onClick = onOpenSource),
+                    color = PixelTextSecondary, textAlign = TextAlign.Center)
+            }
+            return
+        }
 
         MediaPlaybackStatus.LOADING -> {
             if (compact) return
@@ -83,7 +89,7 @@ fun MediaSection(
                 Text("SPOTIFY", style = MaterialTheme.typography.labelSmall, color = PixelRed)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "MÍDIA TEMPORARIAMENTE INDISPONÍVEL",
+                    text = media.message ?: "MÍDIA TEMPORARIAMENTE INDISPONÍVEL",
                     style = MaterialTheme.typography.bodyLarge,
                     color = PixelTextSecondary,
                     textAlign = TextAlign.Center
@@ -100,9 +106,14 @@ fun MediaSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onOpenSource() },
+            .clickable(enabled = !compact) { onOpenSource() },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (!compact) {
+            Text(if (media.isPlaying) "SPOTIFY · TOCANDO" else "SPOTIFY · PAUSADO",
+                style = MaterialTheme.typography.labelSmall, color = PixelAmber)
+            Spacer(Modifier.height(6.dp))
+        }
         MediaArtwork(artworkUrl = media.artworkUrl, size = artworkSize)
 
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
@@ -127,10 +138,11 @@ fun MediaSection(
         }
 
         if (!compact) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
             MediaProgressBar(position = position, duration = media.durationMillis)
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
+            media.message?.let { Text(it, color = PixelRed) }
             Row {
                 RetroTextAction(text = "◀◀", color = PixelTextSecondary, onClick = onPrevious)
                 Spacer(Modifier.width(28.dp))
