@@ -55,12 +55,13 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          command -v adb
-          command -v emulator
-          trap 'adb emu kill || true' EXIT
           sudo chown "$(id -un)" /dev/kvm
           image="system-images;android-30;google_apis;x86_64"
-          sdkmanager "emulator" "$image"
+          sdkmanager "platform-tools" "emulator" "$image"
+          hash -r
+          command -v adb || { echo 'ADB ausente após a instalação do SDK'; exit 1; }
+          command -v emulator || { echo 'Emulador ausente após a instalação do SDK'; exit 1; }
+          trap 'adb emu kill || true' EXIT
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
