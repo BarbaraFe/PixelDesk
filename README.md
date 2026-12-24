@@ -21,8 +21,9 @@ separados do calendário. Desinstalar o app pode apagar as tarefas.
 
 ### GitHub Actions
 
-O fluxo compila o APK debug, executa testes JVM, compila a suíte de interface e
-executa lint. Baixe PixelDesk-debug em Artifacts na execução aprovada. Antes
+O fluxo compila o APK debug e o APK de testes, executa os testes JVM, o Android Lint
+e uma seleção de testes instrumentados no emulador. O artefato PixelDesk-debug só é
+publicado após todas essas etapas passarem. Baixe-o em Artifacts na execução aprovada. Antes
 de gerar o APK, configure a variável de repositório SPOTIFY_CLIENT_ID em
 Settings → Secrets and variables → Actions → Variables. Use apenas o Client ID
 público. O endereço de retorno padrão é `pixeldesk://spotify/callback`.
@@ -30,7 +31,11 @@ Sem a variável, use Configurações → Spotify → Client ID do Spotify → Sa
 Em seguida toque em Conectar Spotify. Nunca informe o Client Secret.
 O APK debug usa assinatura de teste e pode ser incompatível com a instalação atual.
 Para atualizar preservando dados, gere o APK com a mesma chave da versão instalada.
-Nos PRs, o CI executa uma seleção de testes de relógio, tarefas e mídia em emulador.
+Nos PRs para main, nos pushes em main e na execução manual, o CI testa relógio, tarefas,
+mídia e configurações em um emulador, além do painel claro/escuro em retrato e paisagem.
+O artefato `testes-android` contém os relatórios de execução e os logs do emulador;
+`PixelDesk-telas` contém as quatro capturas com dados simulados. A integração real
+com o Spotify e o comportamento no Galaxy A11 ainda exigem validação manual.
 
 ## 1. O que é
 

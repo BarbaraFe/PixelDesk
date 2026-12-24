@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,11 +16,13 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -32,11 +34,30 @@ jobs:
           if [ -z "$SPOTIFY_CLIENT_ID" ]; then
             echo "::warning::SPOTIFY_CLIENT_ID ausente. Defina o Client ID público em Configurações no aparelho."
           fi
-      - name: Preparar emulador Android
-        if: github.event_name == 'pull_request'
-        timeout-minutes: 10
+      - name: Compilar o aplicativo
+        run: ./gradlew assembleDebug
+      - name: Executar testes unitários
+        run: ./gradlew test
+      - name: Compilar testes de interface
+        run: ./gradlew assembleDebugAndroidTest
+      - name: Verificar Android Lint
+        run: ./gradlew lintDebug
+      - name: Relatórios
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: relatorios
+          path: app/build/reports/
+          retention-days: 10
+      - name: Iniciar emulador e executar testes de regressão Android
+        timeout-minutes: 22
+        shell: bash
         run: |
+          set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          command -v adb
+          command -v emulator
+          trap 'adb emu kill || true' EXIT
           sudo chown "$(id -un)" /dev/kvm
           image="system-images;android-30;google_apis;x86_64"
           sdkmanager "emulator" "$image"
@@ -58,33 +79,6 @@ jobs:
           adb shell input keyevent 82
           adb shell wm size 720x1560
           adb shell wm density 320
-      - name: Compilar o aplicativo
-        run: ./gradlew assembleDebug
-      - name: Executar testes unitários
-        run: ./gradlew test
-      - name: Compilar testes de interface
-        run: ./gradlew assembleDebugAndroidTest
-      - name: Verificar Android Lint
-        run: ./gradlew lintDebug
-      - name: Relatórios
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: relatorios
-          path: app/build/reports/
-          retention-days: 10
-      - name: Publicar APK de teste
-        uses: actions/upload-artifact@v6
-        with:
-          name: PixelDesk-debug
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 10
-      - name: Validar relógio, tarefas e mídia em emulador Android
-        if: github.event_name == 'pull_request'
-        timeout-minutes: 8
-        run: |
-          trap 'adb emu kill || true' EXIT
           ui=com.pixeldesk.ui
           cases="$ui.PixelClockTest,$ui.PlannerPersistenceTest,$ui.DashboardUiTest#midiaTocandoMostraTituloArtistaEControles,$ui.DashboardUiTest#midiaComErroMostraMensagemSemQuebrarODashboard"
           panel="$ui.DashboardUiTest#fixedPanelDark,$ui.DashboardUiTest#fixedPanelLight"
@@ -92,25 +86,36 @@ jobs:
           adb shell settings put system user_rotation 0
           ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases,$panel,$ui.SettingsScreenUiTest" -Pandroid.testInstrumentationRunnerArguments.capturePanel=true
           cp -r app/build/reports/androidTests vertical
+          cp -r app/build/outputs/androidTest-results vertical-results
           adb shell settings put system user_rotation 1
           ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$panel" -Pandroid.testInstrumentationRunnerArguments.capturePanel=true
           adb pull /sdcard/Pictures/PixelDesk previews
-          test -f previews/branco-vertical.png
-          test -f previews/preto-horizontal.png
+          for screenshot in branco-vertical preto-vertical branco-horizontal preto-horizontal; do
+            test -s "previews/$screenshot.png"
+          done
       - name: Capturas do painel com dados de teste
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v6
         with:
           name: PixelDesk-telas
           path: previews/
           retention-days: 10
       - name: Relatório do emulador
-        if: always() && github.event_name == 'pull_request'
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: testes-android
           path: |
             app/build/reports/androidTests/
             vertical/
+            vertical-results/
+            app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/emulator.log
           retention-days: 10
           if-no-files-found: ignore
+      - name: Publicar APK de teste
+        uses: actions/upload-artifact@v6
+        with:
+          name: PixelDesk-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 10
