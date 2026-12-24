@@ -15,7 +15,7 @@ val localProperties = Properties().apply {
         file.inputStream().use { load(it) }
     }
 }
-val spotifyClientId: String = localProperties.getProperty("SPOTIFY_CLIENT_ID", "")
+val spotifyClientId: String = localProperties.getProperty("SPOTIFY_CLIENT_ID", System.getenv("SPOTIFY_CLIENT_ID").orEmpty()).trim()
 val spotifyRedirectUri: String = localProperties.getProperty("SPOTIFY_REDIRECT_URI", "pixeldesk://spotify/callback")
 
 android {
@@ -26,8 +26,8 @@ android {
         applicationId = "com.pixeldesk"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.6-fix"
+        versionCode = 11
+        versionName = "1.0.0-rc1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
