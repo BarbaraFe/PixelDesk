@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -344,6 +347,7 @@ fun WeatherSection(
  * tratado à parte, pelo [TimerFinishedOverlay] — este composable não desenha nada nesse caso.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun TimerSection(
     timer: DeskTimer,
     onCreateTimer: () -> Unit,
@@ -375,15 +379,13 @@ fun TimerSection(
                     color = if (timer.status == TimerStatus.RUNNING) PixelAmber else PixelTextPrimary
                 )
                 Spacer(Modifier.height(16.dp))
-                Row {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
                     RetroTextAction(
                         text = if (timer.status == TimerStatus.RUNNING) "▶ PAUSAR" else "▶ CONTINUAR",
                         color = PixelAmber,
                         onClick = { if (timer.status == TimerStatus.RUNNING) onPause() else onResume() }
                     )
-                    Spacer(Modifier.width(20.dp))
                     RetroTextAction(text = "↻ REINICIAR", color = PixelTextSecondary, onClick = onRestart)
-                    Spacer(Modifier.width(20.dp))
                     RetroTextAction(text = "✕ CANCELAR", color = PixelTextSecondary, onClick = onCancel)
                 }
             }
