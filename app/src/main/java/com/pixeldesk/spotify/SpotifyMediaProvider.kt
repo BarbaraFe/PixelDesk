@@ -3,149 +3,120 @@ package com.pixeldesk.spotify
 import com.pixeldesk.media.MediaPlaybackState
 import com.pixeldesk.media.MediaPlaybackStatus
 import com.pixeldesk.media.MediaProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
+import com.pixeldesk.spotify.SpotifyApiService.ApiResult
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 
-/**
- * Único `MediaProvider` desta versão. Consulta `GET /me/player` em intervalo moderado
- * (nunca por segundo — requisito explícito de rate limit da Web API): a cada ~8s
- * enquanto PLAYING, ~20s enquanto PAUSED, e recua automaticamente quando a API responde
- * 429 (respeitando o `Retry-After`). Entre consultas, a UI estima o progresso sozinha
- * (ver `computeLivePosition`), então a barra de progresso continua fluida sem precisar
- * de mais chamadas de rede.
- */
+/** One foreground worker serializes playback reads, token refresh and remote commands. */
 class SpotifyMediaProvider(private val authManager: SpotifyAuthManager) : MediaProvider {
-
     private val api = SpotifyApiService()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var pollJob: Job? = null
-
     private val _state = MutableStateFlow(MediaPlaybackState())
     override val state: StateFlow<MediaPlaybackState> = _state
+    private var worker: Job? = null
+    @Volatile private var commands: Channel<(String) -> ApiResult<Unit>>? = null
+    @Volatile private var retryAt = 0L
 
     override fun start() {
-        if (pollJob?.isActive == true) return
-        pollJob = scope.launch {
-            while (isActive) {
-                val nextDelayMs = pollOnce()
-                delay(nextDelayMs)
+        if (worker?.isActive == true) return
+        worker = CoroutineScope(Dispatchers.IO).launch {
+            authManager.authState.collectLatest { auth ->
+                if (auth != SpotifyAuthState.CONNECTED) {
+                    _state.value = if (auth == SpotifyAuthState.TOKEN_EXPIRED)
+                        errorState("Sessão expirada. Reconecte o Spotify.") else MediaPlaybackState()
+                    return@collectLatest
+                }
+                val queue = Channel<(String) -> ApiResult<Unit>>(1)
+                commands = queue
+                try {
+                    if (!_state.value.hasVisibleContent)
+                        _state.value = MediaPlaybackState(status = MediaPlaybackStatus.LOADING)
+                    while (currentCoroutineContext().isActive) {
+                        delay((retryAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                        val result = authorized(api::getPlayerState)
+                        currentCoroutineContext().ensureActive()
+                        val snapshot = when (result) {
+                            is ApiResult.Success -> playbackSnapshot(result.value, System.currentTimeMillis())
+                            else -> errorState(explain(result))
+                        }
+                        _state.value = snapshot
+                        if (result is ApiResult.RateLimited) continue
+                        val interval = when (snapshot.status) {
+                            MediaPlaybackStatus.ERROR -> 20_000L
+                            MediaPlaybackStatus.NO_MEDIA -> 10_000L
+                            else -> 8_000L
+                        }
+                        val command = withTimeoutOrNull(interval) { queue.receive() } ?: continue
+                        if (!snapshot.isAvailable) continue
+                        val sent = authorized(command)
+                        currentCoroutineContext().ensureActive()
+                        if (sent is ApiResult.Success) delay(600)
+                        else {
+                            _state.value = snapshot.copy(message = explain(sent))
+                            delay(3500)
+                        }
+                    }
+                } finally {
+                    queue.cancel()
+                }
             }
         }
     }
 
     override fun stop() {
-        pollJob?.cancel()
-        pollJob = null
+        worker?.cancel()
+        worker = null
+        commands = null
     }
 
-    override fun play() = sendCommandAndRefresh { api.play(it) }
-    override fun pause() = sendCommandAndRefresh { api.pause(it) }
-    override fun next() = sendCommandAndRefresh { api.next(it) }
-    override fun previous() = sendCommandAndRefresh { api.previous(it) }
+    override fun play() { commands?.trySend(api::play) }
+    override fun pause() { commands?.trySend(api::pause) }
+    override fun next() { commands?.trySend(api::next) }
+    override fun previous() { commands?.trySend(api::previous) }
 
-    private fun sendCommandAndRefresh(command: suspend (String) -> SpotifyApiService.ApiResult<Unit>) {
-        scope.launch {
-            val token = authManager.getValidAccessToken() ?: return@launch
-            val result = command(token)
-            // Ignoramos silenciosamente 403 (ex.: controle indisponível para a conta
-            // atual/dispositivo) e 429 (respeitados normalmente na próxima consulta) —
-            // o requisito é "não quebrar a UI", não relatar cada falha de comando.
-            if (result is SpotifyApiService.ApiResult.Success) {
-                pollNow()
-            }
-        }
+    private suspend fun <T> authorized(request: (String) -> ApiResult<T>): ApiResult<T> {
+        val token = authManager.getValidAccessToken() ?: return ApiResult.NetworkError
+        val response = request(token)
+        currentCoroutineContext().ensureActive()
+        if (response !is ApiResult.HttpError || response.code != 401) return response
+        val renewed = authManager.forceRefresh() ?: return response
+        return request(renewed)
     }
 
-    /** Depois de um comando (play/pause/etc.), consulta de novo logo, sem esperar o intervalo cheio. */
-    private fun pollNow() {
-        pollJob?.cancel()
-        start()
+    private fun errorState(message: String) =
+        MediaPlaybackState(status = MediaPlaybackStatus.ERROR, message = message)
+
+    private fun explain(result: ApiResult<*>): String = when (result) {
+        is ApiResult.RateLimited -> {
+            val seconds = (result.retryAfterSeconds ?: 30).coerceAtLeast(1)
+            retryAt = android.os.SystemClock.elapsedRealtime() + seconds * 1000L
+            "Limite do Spotify. Nova tentativa em ${seconds}s."
+        }
+        is ApiResult.HttpError -> when (result.code) {
+            401 -> "Sessão inválida. Reconecte o Spotify."
+            403 -> "Spotify recusou o acesso (403). Confira a conta e as permissões."
+            404 -> "Selecione um dispositivo no Spotify."
+            else -> "Spotify indisponível (${result.code})."
+        }
+        else -> "Sem resposta do Spotify. Verifique a conexão."
     }
+}
 
-    private suspend fun pollOnce(): Long {
-        val authState = authManager.authState.value
-        if (authState != SpotifyAuthState.CONNECTED && authState != SpotifyAuthState.TOKEN_EXPIRED) {
-            _state.value = MediaPlaybackState()
-            return IDLE_POLL_INTERVAL_MS
-        }
-
-        val token = authManager.getValidAccessToken()
-        if (token == null) {
-            _state.value = MediaPlaybackState()
-            return IDLE_POLL_INTERVAL_MS
-        }
-
-        if (_state.value.status == MediaPlaybackStatus.NO_MEDIA) {
-            _state.value = _state.value.copy(status = MediaPlaybackStatus.LOADING)
-        }
-
-        return when (val result = api.getPlayerState(token)) {
-            is SpotifyApiService.ApiResult.Success -> {
-                applyPlayerState(result.value)
-                if (_state.value.status == MediaPlaybackStatus.PLAYING) {
-                    PLAYING_POLL_INTERVAL_MS
-                } else {
-                    PAUSED_POLL_INTERVAL_MS
-                }
-            }
-
-            is SpotifyApiService.ApiResult.RateLimited -> {
-                (result.retryAfterSeconds?.toLong()?.times(1_000L)) ?: RATE_LIMIT_FALLBACK_MS
-            }
-
-            is SpotifyApiService.ApiResult.HttpError -> {
-                if (result.code == 401) {
-                    val refreshed = authManager.forceRefresh()
-                    if (refreshed == null) _state.value = MediaPlaybackState()
-                } else {
-                    // 403 e outros: mantém o dashboard normal, sem quebrar — só marca
-                    // erro se já não houvéssemos nenhuma mídia mostrada antes.
-                    if (!_state.value.isAvailable) _state.value = MediaPlaybackState(status = MediaPlaybackStatus.ERROR)
-                }
-                ERROR_POLL_INTERVAL_MS
-            }
-
-            SpotifyApiService.ApiResult.NetworkError -> {
-                // Sem internet: mantém o último estado conhecido (não zera à toa), só
-                // espaça as tentativas seguintes.
-                ERROR_POLL_INTERVAL_MS
-            }
-        }
-    }
-
-    private fun applyPlayerState(response: SpotifyApiService.PlayerStateResponse?) {
-        if (response == null || response.title.isNullOrBlank()) {
-            _state.value = MediaPlaybackState()
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        _state.value = MediaPlaybackState(
-            status = if (response.isPlaying) MediaPlaybackStatus.PLAYING else MediaPlaybackStatus.PAUSED,
-            title = response.title,
-            artist = response.artist,
-            album = response.album,
-            durationMillis = response.durationMs,
-            progressMillis = response.progressMs,
-            progressUpdatedAtMillis = now,
-            artworkUrl = response.artworkUrl,
-            deviceName = response.deviceName,
-            lastUpdatedMillis = now
-        )
-    }
-
-    private companion object {
-        const val PLAYING_POLL_INTERVAL_MS = 8_000L
-        const val PAUSED_POLL_INTERVAL_MS = 20_000L
-        const val IDLE_POLL_INTERVAL_MS = 15_000L
-        const val ERROR_POLL_INTERVAL_MS = 15_000L
-        const val RATE_LIMIT_FALLBACK_MS = 30_000L
-    }
+internal fun playbackSnapshot(response: SpotifyApiService.PlayerStateResponse?, now: Long): MediaPlaybackState {
+    if (response == null || response.title.isNullOrBlank())
+        return MediaPlaybackState(message = "Spotify conectado · Inicie uma faixa na mesma conta")
+    return MediaPlaybackState(
+        status = if (response.isPlaying) MediaPlaybackStatus.PLAYING else MediaPlaybackStatus.PAUSED,
+        title = response.title,
+        artist = response.artist,
+        album = response.album,
+        durationMillis = response.durationMs,
+        progressMillis = response.progressMs,
+        progressUpdatedAtMillis = now,
+        artworkUrl = response.artworkUrl,
+        deviceName = response.deviceName,
+        lastUpdatedMillis = now
+    )
 }

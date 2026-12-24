@@ -1,8 +1,28 @@
 # PixelDesk
 
-> Nome provisório — fácil de trocar depois (ver seção "Renomear o projeto").
+**1.0.0-rc1 · versão candidata para validação no Galaxy A11**
 
-**Versão atual: 0.6 FIX**
+### Painel e tarefas
+
+Em pé, role para ver os blocos abaixo do relógio. Na horizontal, cada coluna tem
+rolagem própria. Toque em TAREFAS para abrir a semana, nas setas para mudar de
+semana e no dia para selecionar a data. Use + Tarefa para cadastrar uma atividade
+com categoria opcional e repetição semanal. Toque no título dentro da semana
+para editar ou excluir. A conclusão vale só para a data marcada. A edição e a
+exclusão de uma série valem para todas as ocorrências. Os dados ficam no aparelho,
+separados do calendário. Desinstalar o app pode apagar as tarefas.
+
+### GitHub Actions
+
+O fluxo compila o APK debug, executa testes JVM, compila a suíte de interface e
+executa lint. Baixe PixelDesk-debug em Artifacts na execução aprovada. Antes
+de gerar o APK, configure a variável de repositório SPOTIFY_CLIENT_ID em
+Settings → Secrets and variables → Actions → Variables. Use apenas o Client ID
+público. O endereço de retorno padrão é `pixeldesk://spotify/callback`.
+Sem a variável, o build de diagnóstico continua disponível sem login do Spotify.
+O APK debug usa assinatura de teste e pode ser incompatível com a instalação atual.
+Para atualizar preservando dados, gere o APK com a mesma chave da versão instalada.
+A execução no aparelho ou emulador é separada da compilação dos testes.
 
 ## 1. O que é
 
@@ -15,7 +35,7 @@ assistente do Android. O PixelDesk **não é um novo Spotify** — não faz busc
 playlists, não toca música sozinho. Ele só mostra e controla, via Spotify Web API, a
 reprodução que já está acontecendo na conta conectada.
 
-## 2. Por que esta versão existe — 0.6 FIX
+## 2. Histórico — 0.6 FIX
 
 A 0.6 original tentou mostrar a mídia usando `NotificationListenerService` (acesso a
 notificações do Android) para ler qualquer player via `MediaSessionManager`. **Esse
@@ -29,7 +49,7 @@ depois de removê-lo do manifest. Esta versão:
    *Authorization Code with PKCE* — sem Client Secret no APK, tokens sempre
    criptografados.
 3. Corrige cortes de layout em paisagem, redesenha os controles do timer sem caixas, e
-   aplica uma fonte pixelada de verdade no relógio (com uma ressalva — ver seção 8).
+   prepara o relógio para a matriz de pixels da seção 8.
 
 ## 3. Como o Media Center funciona agora
 
@@ -116,39 +136,19 @@ comum (não criptografado), nunca log, nunca aparecem em mensagem de erro.
 Sem essa configuração, o app compila e funciona normalmente — só a seção SPOTIFY nas
 configurações mostrará "ERRO AO CONECTAR" ao tentar conectar.
 
-## 7. Rate limit e frequência de atualização
+## 7. Atualização de mídia
 
-A Web API tem limites de uso. O `SpotifyMediaProvider` nunca consulta mais de uma vez a
-cada poucos segundos:
+O painel consulta o estado ao entrar em primeiro plano e ao conectar. Quando a
+resposta não traz título ou volta com 403, tenta também /me/player/currently-playing.
+O intervalo normal é de oito segundos com faixa e dez sem faixa. A tela distingue
+uma conta conectada sem reprodução de falha de rede, acesso negado e limite de
+requisições. Ao receber 429, respeita Retry-After. O polling para em segundo plano.
 
-- A cada ~8s enquanto uma música está **tocando**.
-- A cada ~20s enquanto está **pausada**.
-- Se a API responder **429**, o provider lê o cabeçalho `Retry-After` e espera
-  exatamente esse tempo antes de tentar de novo — nunca insiste.
-- Entre consultas, a posição na barra de progresso é **estimada localmente** (mesmo
-  princípio já usado no timer: timestamp absoluto, não um contador que soma sozinho) —
-  então a UI continua fluida sem gerar mais tráfego de rede.
+## 8. Relógio
 
-## 8. Fonte pixelada do relógio — limitação honesta
-
-O código já está pronto para uma fonte pixelada de verdade (`ClockTextStyle`/
-`ClockTextStyleCompact` em `ui/theme/Type.kt`, aplicados diretamente nos textos de
-relógio — não só herdados do `Theme`). **Mas**: o ambiente onde este código foi escrito
-não tem acesso à internet, então não foi possível baixar o arquivo binário de uma fonte
-real. Por padrão, `ClockFontFamily` aponta para `FontFamily.Monospace`, para o projeto
-continuar compilando exatamente como está.
-
-Para ativar a fonte pixelada de verdade (2 passos):
-
-1. Baixe **"Press Start 2P"** em
-   [fonts.google.com/specimen/Press+Start+2P](https://fonts.google.com/specimen/Press+Start+2P)
-   (licença SIL Open Font License) e salve como
-   `app/src/main/res/font/press_start_2p.ttf`.
-2. Em `ui/theme/Type.kt`, troque a linha `val ClockFontFamily: FontFamily = PixelFontFamily`
-   por `val ClockFontFamily = FontFamily(Font(R.font.press_start_2p))` (instruções
-   completas, com os imports exatos, estão comentadas no próprio arquivo).
-
-Nenhum outro arquivo precisa mudar.
+PixelClock desenha quatro dígitos de 5 × 7 células com dois pontos em âmbar.
+A largura disponível define a escala. O horário completo continua acessível ao
+leitor de tela. Não é necessário instalar fontes.
 
 ## 9. O que mudou da 0.6 para a 0.6 FIX
 
@@ -340,6 +340,12 @@ os códigos de erro (401/403/429) são cobertos pelo checklist manual abaixo.
 
 ### Checklist de teste manual no Galaxy A11
 
+- [ ] Girar em modo ativo e em repouso com fonte normal e ampliada. Conferir os quatro dígitos e acesso aos controles.
+- [ ] Criar tarefa semanal, concluir hoje e validar a próxima semana após reabrir o app. Editar e excluir a série.
+- [ ] Conectar sem faixa ativa, começar pelo outro dispositivo na mesma conta e conferir capa, artista e progresso.
+- [ ] Testar pausa, retomada e troca de faixa. Desconectar e verificar que o painel some.
+- [ ] Desligar e religar o Wi-Fi, sair e voltar ao app, validar recuperação da reprodução.
+
 - [ ] Instalar o APK — **confirmar que instala normalmente** (era o problema da 0.6
       original).
 - [ ] Abrir o PixelDesk → confirmar dashboard normal.
@@ -358,7 +364,7 @@ os códigos de erro (401/403/429) são cobertos pelo checklist manual abaixo.
       isso.
 - [ ] Configurações → SPOTIFY → DESCONECTAR → confirmar volta a "NÃO CONECTADO".
 
-## 20. Limitações da versão 0.6 FIX
+## 20. Limitações
 
 - A transformação pixel-art/dithered da artwork foi **propositalmente adiada** —
   prioridade desta correção era estabilidade, não estética (a capa aparece normal,
@@ -366,7 +372,7 @@ os códigos de erro (401/403/429) são cobertos pelo checklist manual abaixo.
 - Sem múltiplas contas Spotify simultâneas.
 - Requer Spotify Premium para os controles de reprodução funcionarem em todos os
   dispositivos (limitação da própria Web API, não do PixelDesk) — quando um comando não
-  é aceito, o app não quebra, só o comando não tem efeito.
+  é aceito, o painel mostra uma mensagem temporária.
 - Sem OAuth automático se o Client ID não for configurado (ver seção 6) — nesse caso a
   seção SPOTIFY mostra "ERRO AO CONECTAR".
 - Sem e-mail, Gemini ou IA própria (vêm em versões futuras).
@@ -377,6 +383,6 @@ os códigos de erro (401/403/429) são cobertos pelo checklist manual abaixo.
 |---|---|
 | 0.1 – 0.5.2 | Relógio, calendário, clima, timer, layout responsivo, redesign visual |
 | 0.6 | Media Center (versão original, com NotificationListenerService — descontinuada) |
-| 0.6 FIX | Spotify Web API (OAuth PKCE), remoção do NotificationListenerService, fix de layout, fonte pixelada *(esta versão)* |
-| 0.7 | Planner + Tarefas + Visão semanal |
-| 0.8 | Alertas visuais inteligentes |
+| 0.6 FIX | Spotify Web API (OAuth PKCE), remoção do NotificationListenerService, fix de layout, fonte pixelada  |
+| 1.0.0-rc1 | Planner semanal, relógio em matriz de pixels, revisão do Spotify e CI |
+
