@@ -1,6 +1,8 @@
 # PixelDesk
 
-**1.0.0-rc2 · versão candidata para validação no Galaxy A11**
+**1.0.0-rc2 · versão candidata validada no Samsung Galaxy A11 pela mantenedora**
+
+PixelDesk é um projeto Android pessoal que transforma um celular antigo em um smart display de mesa, combinando uma estética retrofuturista com práticas de qualidade de software e integração contínua.
 
 ### Painel e tarefas
 
@@ -35,7 +37,8 @@ Nos PRs para main, nos pushes em main e na execução manual, o CI testa relógi
 mídia e configurações em um emulador, além do painel claro/escuro em retrato e paisagem.
 O artefato `testes-android` contém os relatórios de execução e os logs do emulador;
 `PixelDesk-telas` contém as quatro capturas com dados simulados. A integração real
-com o Spotify e o comportamento no Galaxy A11 ainda exigem validação manual.
+com o Spotify e o comportamento no Galaxy A11 são validados manualmente; a mantenedora
+confirmou a aprovação da RC2 no aparelho. Os testes em emulador não substituem essa validação.
 
 ## 1. O que é
 
@@ -43,8 +46,7 @@ PixelDesk transforma um Samsung Galaxy A11 antigo (sem chip, só no Wi-Fi) em um
 **smart display de mesa**: relógio, data, agenda do dia, clima, timer, brilho adaptativo
 e um media center que mostra e controla o que está tocando no Spotify.
 
-O app **não** implementa um assistente de voz próprio — o Gemini continua sendo o
-assistente do Android. O PixelDesk **não é um novo Spotify** — não faz busca, não tem
+O PixelDesk **não é um novo Spotify** — não faz busca, não tem
 playlists, não toca música sozinho. Ele só mostra e controla, via Spotify Web API, a
 reprodução que já está acontecendo na conta conectada.
 
@@ -67,14 +69,12 @@ depois de removê-lo do manifest. Esta versão:
 ## 3. Como o Media Center funciona agora
 
 ```
-Gemini / Google Assistant
-        ↓ comando de voz
-Spotify
-        ↓ Spotify Web API (GET /me/player + play/pause/next/previous)
+Spotify (reprodução na conta conectada)
+        ↕ Spotify Web API (estado e comandos de reprodução)
 SpotifyMediaProvider
-        ↓
+        ↕
 MediaRepository
-        ↓
+        ↕
 PixelDesk UI
 ```
 
@@ -192,10 +192,12 @@ MainActivity              → Window/BrightnessController + launcher de permiss�
 ui/PixelDeskViewModel       → une IdleController + UserPreferences + CalendarRepository +
                                WeatherRepository + TimerRepository + SpotifyAuthManager +
                                MediaRepository(SpotifyMediaProvider)
-ui/Dashboard.kt, DashboardPortrait.kt, DashboardLandscape.kt → preservados (+ClockTextStyle)
-ui/MediaSection.kt            → bloco de mídia (Coil para artwork por URL — reescrito)
-ui/SettingsScreen.kt             → +seção SPOTIFY (era MÍDIA)
-ui/theme/Type.kt                    → +ClockFontFamily/ClockTextStyle dedicados
+ui/Dashboard.kt, DashboardPortrait.kt, DashboardLandscape.kt → painel responsivo
+ui/PixelClock.kt                  → relógio desenhado em matriz de pixels
+ui/MediaSection.kt                → bloco de mídia (Coil para capa por URL)
+ui/Planner.kt, planner/DeskTask.kt → planner semanal, categorias e recorrência
+ui/SettingsScreen.kt              → aparência, calendários e Spotify
+ui/theme/                         → temas claro/escuro e tipografia
 
 brightness/, idle/, clock/, state/, calendar/, weather/, timer/, settings/ → preservados,
                                                                               sem alteração
@@ -233,19 +235,20 @@ já vinham de versões anteriores). O PixelDesk:
 - Só acessa, do Spotify, o que a usuária autorizou explicitamente no OAuth (estado de
   reprodução, metadados, capa, controles de transporte) — nunca histórico completo,
   playlists ou dados de outras contas.
-- **Não envia nenhum dado a servidores próprios** — só à API oficial do Spotify, via
-  HTTPS.
+- **Não envia dados a servidores próprios** — consulta os serviços externos necessários
+  (Spotify e Open-Meteo). O clima usa a cidade escolhida nas configurações, sem solicitar
+  a localização do aparelho.
 - **Não faz analytics.**
 - Se a conexão falhar ou expirar, o dashboard volta ao normal — nunca quebra.
 
 ## 12. Requisitos
 
-- Conta GitHub.
-- Acesso a [GitHub Codespaces](https://github.com/features/codespaces) (ou outro
-  ambiente Linux em nuvem com Java 17 instalado/instalável).
-- Um celular Android com "Instalar apps de fontes desconhecidas" habilitado.
-- Um app Spotify configurado no Developer Dashboard (ver seção 6) para o login
-  funcionar de verdade.
+- Android 7.0 (API 24) ou superior para instalar o app; a RC2 foi validada no Galaxy A11.
+- Para compilar: Java 17, Android SDK 34 e o Gradle Wrapper do projeto. É possível usar
+  Android Studio, [GitHub Codespaces](https://github.com/features/codespaces) ou outro ambiente compatível.
+- Para instalar o APK fora da loja, autorize a instalação de apps desconhecidos para o aplicativo
+  que abrirá o arquivo.
+- Para conectar o Spotify, configure seu app no Developer Dashboard (ver seção 6).
 
 ## 13. Renomear o projeto
 
@@ -319,10 +322,10 @@ app/build/outputs/apk/debug/app-debug.apk
 1. Baixe `app/build/outputs/apk/debug/app-debug.apk` do Codespace.
 2. No A11: **Ajustes → Segurança → Instalar apps desconhecidos** → habilite para o app
    usado para abrir o APK.
-3. Abra o arquivo baixado e confirme a instalação — a versão anterior é substituída
-   automaticamente; configurações e timer em andamento são preservados. Uma conexão
-   Spotify feita na 0.6 original **não** é preservada (os tokens ficam num
-   armazenamento novo — será necessário conectar de novo).
+3. Abra o arquivo baixado e confirme a instalação. A atualização mantém os dados locais
+   quando o APK usa o mesmo identificador e a mesma chave de assinatura da instalação anterior.
+   Se as assinaturas forem diferentes, não desinstale sem avaliar a perda de dados.
+   Uma conexão Spotify feita na 0.6 original pode exigir nova autenticação.
 
 ## 19. Como testar
 
@@ -347,9 +350,11 @@ Cobertura adicionada/ajustada na 0.6 FIX:
 Na versão candidata, `SpotifyPlaybackTest` verifica a leitura de uma resposta simulada,
 a consulta alternativa e o tratamento de respostas vazias, 401 e 429. `DeskTaskTest`
 verifica as datas de recorrência e conclusão. `PixelClockTest` cobre a largura em tela estreita.
-A autenticação e os controles ainda exigem validação com a conta real.
+A autenticação e os controles são validados com a conta real em testes manuais; a mantenedora confirmou a validação da RC2 no Galaxy A11.
 
-### Checklist de teste manual no Galaxy A11
+### Checklist de regressão manual no Galaxy A11
+
+Use o roteiro abaixo para validar futuras alterações no aparelho real. A RC2 foi aprovada pela mantenedora.
 
 - [ ] Girar em modo ativo e em repouso com fonte normal e ampliada. Conferir os quatro dígitos e acesso aos controles.
 - [ ] Criar tarefa semanal, concluir hoje e validar a próxima semana após reabrir o app. Editar e excluir a série.
@@ -386,7 +391,6 @@ A autenticação e os controles ainda exigem validação com a conta real.
   é aceito, o painel mostra uma mensagem temporária.
 - Sem OAuth automático se o Client ID não for configurado (ver seção 6) — nesse caso a
   seção SPOTIFY mostra "ERRO AO CONECTAR".
-- Sem e-mail, Gemini ou IA própria (vêm em versões futuras).
 
 ## 21. Roadmap
 
@@ -395,5 +399,5 @@ A autenticação e os controles ainda exigem validação com a conta real.
 | 0.1 – 0.5.2 | Relógio, calendário, clima, timer, layout responsivo, redesign visual |
 | 0.6 | Media Center (versão original, com NotificationListenerService — descontinuada) |
 | 0.6 FIX | Spotify Web API (OAuth PKCE), remoção do NotificationListenerService, fix de layout, fonte pixelada  |
-| 1.0.0-rc2 | Planner semanal, relógio em matriz de pixels, revisão do Spotify e CI |
+| 1.0.0-rc2 (atual) | Planner semanal, categorias, calendário selecionável, painel fixo em retrato e paisagem, temas claro/escuro, mascote opcional, modo imersivo, relógio em matriz de pixels, revisão do Spotify e CI |
 
