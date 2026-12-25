@@ -34,7 +34,7 @@ class SpotifyAuthManager(context: Context) {
 
     /** Gera um novo par verifier/challenge, salva como pendente, e retorna a URL para abrir no navegador. */
     fun buildAuthorizationUrl(): String? {
-        if (!SpotifyConfig.isConfigured()) {
+        if (SpotifyConfig.clientId(appContext).isBlank() || SpotifyConfig.REDIRECT_URI.isBlank()) {
             _authState.value = SpotifyAuthState.ERROR
             return null
         }
@@ -47,7 +47,7 @@ class SpotifyAuthManager(context: Context) {
         _authState.value = SpotifyAuthState.CONNECTING
 
         return SpotifyPkce.buildAuthorizationUrl(
-            clientId = SpotifyConfig.CLIENT_ID,
+            clientId = SpotifyConfig.clientId(appContext),
             redirectUri = SpotifyConfig.REDIRECT_URI,
             codeChallenge = challenge,
             scopes = SpotifyConfig.SCOPES,
@@ -61,7 +61,11 @@ class SpotifyAuthManager(context: Context) {
      * troca do código pelos tokens. Nunca lança exceção para quem chama.
      */
     suspend fun handleRedirect(uri: Uri): SpotifyAuthState {
+        val expected = Uri.parse(SpotifyConfig.REDIRECT_URI)
+        if (!uri.isHierarchical || uri.scheme != expected.scheme ||
+            uri.authority != expected.authority || uri.path != expected.path) return _authState.value
         val pending = tokenRepository.loadPendingAuth()
+        if (pending == null || uri.getQueryParameter("state") != pending.second) return _authState.value
         tokenRepository.clearPendingAuth()
 
         val error = uri.getQueryParameter("error")
@@ -72,19 +76,22 @@ class SpotifyAuthManager(context: Context) {
         }
 
         val code = uri.getQueryParameter("code")
-        val returnedState = uri.getQueryParameter("state")
 
-        if (pending == null || code.isNullOrBlank() || returnedState != pending.second) {
+
+        if (code.isNullOrBlank()) {
             _authState.value = SpotifyAuthState.ERROR
             return _authState.value
         }
 
+        _authState.value = SpotifyAuthState.CONNECTING
         val (verifier, _) = pending
 
         return withContext(Dispatchers.IO) {
-            when (val result = api.exchangeCodeForTokens(SpotifyConfig.CLIENT_ID, SpotifyConfig.REDIRECT_URI, code, verifier)) {
+            when (val result = api.exchangeCodeForTokens(SpotifyConfig.clientId(appContext), SpotifyConfig.REDIRECT_URI, code, verifier)) {
                 is SpotifyApiService.ApiResult.Success -> {
                     val token = result.value
+                    if (_authState.value != SpotifyAuthState.CONNECTING)
+                        return@withContext _authState.value
                     tokenRepository.save(
                         SpotifyTokenRepository.TokenSet(
                             accessToken = token.accessToken,
@@ -105,8 +112,7 @@ class SpotifyAuthManager(context: Context) {
 
     /**
      * Retorna um access token válido, renovando via refresh token se necessário. Retorna
-     * null se não houver conexão ou se o refresh falhar (nesse caso já marca
-     * TOKEN_EXPIRED, pedindo nova autenticação).
+     * null se não houver conexão ou se a renovação falhar.
      */
     suspend fun getValidAccessToken(): String? {
         val tokens = tokenRepository.load() ?: run {
@@ -118,26 +124,7 @@ class SpotifyAuthManager(context: Context) {
             return tokens.accessToken
         }
 
-        return withContext(Dispatchers.IO) {
-            when (val result = api.refreshAccessToken(SpotifyConfig.CLIENT_ID, tokens.refreshToken)) {
-                is SpotifyApiService.ApiResult.Success -> {
-                    val token = result.value
-                    tokenRepository.updateAccessToken(
-                        accessToken = token.accessToken,
-                        expiresAtMillis = System.currentTimeMillis() + token.expiresInSeconds * 1_000L,
-                        newRefreshToken = token.refreshToken
-                    )
-                    _authState.value = SpotifyAuthState.CONNECTED
-                    token.accessToken
-                }
-                else -> {
-                    // Refresh falhou: não insiste indefinidamente, pede nova autenticação.
-                    tokenRepository.clear()
-                    _authState.value = SpotifyAuthState.TOKEN_EXPIRED
-                    null
-                }
-            }
-        }
+        return forceRefresh()
     }
 
     fun disconnect() {
@@ -157,9 +144,10 @@ class SpotifyAuthManager(context: Context) {
         }
 
         return withContext(Dispatchers.IO) {
-            when (val result = api.refreshAccessToken(SpotifyConfig.CLIENT_ID, tokens.refreshToken)) {
+            when (val result = api.refreshAccessToken(SpotifyConfig.clientId(appContext), tokens.refreshToken)) {
                 is SpotifyApiService.ApiResult.Success -> {
                     val token = result.value
+                    if (tokenRepository.load() != tokens) return@withContext null
                     tokenRepository.updateAccessToken(
                         accessToken = token.accessToken,
                         expiresAtMillis = System.currentTimeMillis() + token.expiresInSeconds * 1_000L,
@@ -169,8 +157,12 @@ class SpotifyAuthManager(context: Context) {
                     token.accessToken
                 }
                 else -> {
-                    tokenRepository.clear()
-                    _authState.value = SpotifyAuthState.TOKEN_EXPIRED
+                    // Preserve the refresh token across temporary network outages.
+                    if (result is SpotifyApiService.ApiResult.HttpError &&
+                        result.code in setOf(400, 401) && tokenRepository.load() == tokens) {
+                        tokenRepository.clear()
+                        _authState.value = SpotifyAuthState.TOKEN_EXPIRED
+                    }
                     null
                 }
             }

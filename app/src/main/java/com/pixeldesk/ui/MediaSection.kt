@@ -39,152 +39,68 @@ import com.pixeldesk.ui.theme.PixelRed
 import com.pixeldesk.ui.theme.PixelTextPrimary
 import com.pixeldesk.ui.theme.PixelTextSecondary
 
-/**
- * Bloco de mídia — interface visual para o que já está tocando no Spotify (via Web API),
- * nunca um player próprio. Não desenha nada se [media] não estiver disponível
- * (NO_MEDIA), então o dashboard volta à aparência normal sozinho — exceto pelos estados
- * LOADING/ERROR, tratados explicitamente para nunca deixar a tela "pela metade".
- *
- * 0.6 FIX: a capa agora é carregada por URL via Coil (cache/crossfade prontos da própria
- * biblioteca), não mais um Bitmap pré-processado — estabilidade em primeiro lugar, como
- * pedido; o tratamento pixel-art da artwork fica para uma versão futura.
- *
- * [compact] = true para o modo REPOUSO: só capa + título + artista + posição, sem
- * controles nem barra de progresso.
- */
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+
 @Composable
-fun MediaSection(
-    media: MediaPlaybackState,
-    nowMillis: Long,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
-    onOpenSource: () -> Unit,
-    compact: Boolean = false,
-    artworkSize: Dp = if (compact) 44.dp else 96.dp,
-    modifier: Modifier = Modifier
+internal fun MediaSection(
+    media: MediaPlaybackState, nowMillis: Long,
+    onPlayPause: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit,
+    onOpenSource: () -> Unit, compact: Boolean, wide: Boolean
 ) {
-    when (media.status) {
-        MediaPlaybackStatus.NO_MEDIA -> return
-
-        MediaPlaybackStatus.LOADING -> {
-            if (compact) return
-            Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("SPOTIFY", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-                Spacer(Modifier.height(6.dp))
-                Text("CARREGANDO...", style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
-            }
-            return
+    if (!media.isAvailable) {
+        val message = media.message ?: if (media.status == MediaPlaybackStatus.LOADING)
+            "CARREGANDO..." else "MÍDIA TEMPORARIAMENTE INDISPONÍVEL"
+        Row(Modifier.fillMaxWidth().height(54.dp).clickable(enabled = !compact, onClick = onOpenSource),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(message, color = PixelTextSecondary, style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-
-        MediaPlaybackStatus.ERROR -> {
-            if (compact) return
-            Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("SPOTIFY", style = MaterialTheme.typography.labelSmall, color = PixelRed)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "MÍDIA TEMPORARIAMENTE INDISPONÍVEL",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary,
-                    textAlign = TextAlign.Center
-                )
-            }
-            return
-        }
-
-        MediaPlaybackStatus.PLAYING, MediaPlaybackStatus.PAUSED -> Unit
+        return
     }
-
     val position = computeLivePosition(media, nowMillis)
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onOpenSource() },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        MediaArtwork(artworkUrl = media.artworkUrl, size = artworkSize)
-
-        Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
-
-        Text(
-            text = media.title ?: "MÍDIA DESCONHECIDA",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-            color = PixelTextPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        if (!media.artist.isNullOrBlank()) {
-            Text(
-                text = media.artist,
-                style = MaterialTheme.typography.labelSmall,
-                color = PixelTextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
+    val progress = (position.toFloat() / media.durationMillis.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val controls: @Composable () -> Unit = {
         if (!compact) {
-            Spacer(Modifier.height(14.dp))
-            MediaProgressBar(position = position, duration = media.durationMillis)
-
-            Spacer(Modifier.height(14.dp))
-            Row {
-                RetroTextAction(text = "◀◀", color = PixelTextSecondary, onClick = onPrevious)
-                Spacer(Modifier.width(28.dp))
-                RetroTextAction(
-                    text = if (media.isPlaying) "Ⅱ" else "▶",
-                    color = PixelAmber,
-                    onClick = onPlayPause
-                )
-                Spacer(Modifier.width(28.dp))
-                RetroTextAction(text = "▶▶", color = PixelTextSecondary, onClick = onNext)
-            }
-        } else {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = formatMediaTime(position),
-                style = MaterialTheme.typography.labelSmall,
-                color = PixelTextSecondary
-            )
+            Action("◀◀", "Faixa anterior", onPrevious)
+            Action(if (media.isPlaying) "Ⅱ" else "▶", if (media.isPlaying) "Pausar música" else "Retomar música", onPlayPause)
+            Action("▶▶", "Próxima faixa", onNext)
         }
     }
-}
-
-/** Uma única linha para o modo REPOUSO em paisagem: sem capa, sem controles. */
-@Composable
-fun MediaMiniLine(media: MediaPlaybackState, nowMillis: Long) {
-    if (!media.isAvailable) return
-    val position = computeLivePosition(media, nowMillis)
-
-    Text(
-        text = "${media.title ?: "MÍDIA DESCONHECIDA"} ${formatMediaTime(position)}",
-        style = MaterialTheme.typography.bodyLarge,
-        color = PixelTextSecondary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
-}
-
-@Composable
-private fun MediaProgressBar(position: Long, duration: Long, modifier: Modifier = Modifier) {
-    val progress = if (duration > 0L) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
-        Text(formatMediaTime(position), style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-        Spacer(Modifier.width(10.dp))
-        Canvas(
-            modifier = Modifier
-                .weight(1f)
-                .height(4.dp)
-        ) {
-            drawRect(color = PixelBorder, size = size)
-            drawRect(color = PixelAmber, size = Size(size.width * progress, size.height))
+    val bar: @Composable () -> Unit = {
+        Row(Modifier.width(if (wide) 162.dp else 142.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            DeskText(formatMediaTime(position), points = 10, color = PixelTextSecondary)
+            Segments(progress, Modifier.weight(1f).height(10.dp), 22)
+            DeskText(formatMediaTime(media.durationMillis), points = 10, color = PixelTextSecondary)
         }
-        Spacer(Modifier.width(10.dp))
-        Text(formatMediaTime(duration), style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(76.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable(enabled = !compact, onClick = onOpenSource),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.clip(RoundedCornerShape(6.dp))) { MediaArtwork(media.artworkUrl, 54.dp) }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    DeskText(if (media.isPlaying) "SPOTIFY  ·  TOCANDO" else "SPOTIFY  ·  PAUSADO", points = 10, color = PixelAmber)
+                    DeskText(media.title ?: "MÍDIA DESCONHECIDA", points = 15)
+                    DeskText(media.message ?: media.artist.orEmpty(), points = 12,
+                        color = if (media.message == null) PixelTextSecondary else PixelRed)
+                }
+            }
+            if (wide) {
+                bar()
+                Spacer(Modifier.width(8.dp))
+                controls()
+            }
+        }
+        if (!wide) Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center) {
+            bar()
+            Spacer(Modifier.weight(1f))
+            controls()
+        }
     }
 }
 
@@ -241,13 +157,14 @@ private val PLACEHOLDER_PATTERN = listOf(
 
 @Composable
 private fun MediaPlaceholderIcon(modifier: Modifier = Modifier) {
+    val border = PixelBorder
     Canvas(modifier = modifier) {
         val cell = size.width / 8
         PLACEHOLDER_PATTERN.forEachIndexed { row, line ->
             line.forEachIndexed { col, char ->
                 if (char == '1') {
                     drawRect(
-                        color = PixelBorder,
+                        color = border,
                         topLeft = Offset(col * cell, row * cell),
                         size = Size(cell, cell)
                     )

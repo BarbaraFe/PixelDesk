@@ -1,6 +1,9 @@
 package com.pixeldesk.ui
 
 import android.app.Application
+import androidx.compose.runtime.*
+import com.pixeldesk.calendar.CalendarSource
+import com.pixeldesk.calendar.forCalendars
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,6 +72,36 @@ data class PixelDeskUiState(
 class PixelDeskViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = UserPreferences(application)
+    private val display = application.getSharedPreferences("display", android.content.Context.MODE_PRIVATE)
+    var light by mutableStateOf(display.getBoolean("white", false))
+        private set
+    fun changeTheme(value: Boolean) {
+        light = value
+        display.edit().putBoolean("white", value).apply()
+    }
+    var mascotEnabled by mutableStateOf(display.getBoolean("mascot", true))
+        private set
+    fun changeMascot(value: Boolean) {
+        mascotEnabled = value
+        display.edit().putBoolean("mascot", value).apply()
+    }
+    var immersive by mutableStateOf(display.getBoolean("immersive", true))
+        private set
+    fun changeImmersive(value: Boolean) {
+        immersive = value
+        display.edit().putBoolean("immersive", value).apply()
+    }
+    var sources by mutableStateOf(emptyList<CalendarSource>())
+        private set
+    var selection by mutableStateOf(display.getStringSet("sources", null)?.mapNotNull { it.toLongOrNull() }?.toSet())
+        private set
+    private var unfiltered = emptyList<CalendarEvent>()
+    fun chooseSources(value: Set<Long>?) {
+        selection = value
+        display.edit().putStringSet("sources", value?.map { it.toString() }?.toSet()).apply()
+        _uiState.update { it.copy(todayEvents = unfiltered.forCalendars(selection)) }
+    }
+    private var calendarJob: kotlinx.coroutines.Job? = null
     private val calendarRepository = CalendarRepository(application)
     private val weatherRepository = WeatherRepository(application)
     private val timerRepository = TimerRepository(application)
@@ -138,6 +171,9 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
                 if (granted) {
                     refreshCalendarEvents()
                 } else {
+                    calendarJob?.cancel()
+                    sources = emptyList()
+                    unfiltered = emptyList()
                     _uiState.update { it.copy(todayEvents = emptyList()) }
                 }
             }
@@ -221,7 +257,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(spotifyAuthState = authState) }
             }
         }
-        mediaRepository.start()
     }
 
     /** Chamado uma vez pela MainActivity, assim que a Window está disponível. */
@@ -297,6 +332,8 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
         mediaRepository.start()
     }
 
+    fun onBackground() = mediaRepository.stop()
+
     // ---- Spotify / mídia (0.6 FIX) ----
 
     /** PLAY se estiver pausada, PAUSE se estiver tocando — o botão único de play/pause. */
@@ -328,7 +365,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     fun connectSpotify(): String? = spotifyAuthManager.buildAuthorizationUrl()
 
     fun disconnectSpotify() {
-        mediaRepository.stop()
         spotifyAuthManager.disconnect()
     }
 
@@ -336,7 +372,6 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     fun handleSpotifyRedirect(uri: android.net.Uri) {
         viewModelScope.launch {
             spotifyAuthManager.handleRedirect(uri)
-            mediaRepository.start()
         }
     }
 
@@ -392,9 +427,15 @@ class PixelDeskViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun refreshCalendarEvents() {
-        viewModelScope.launch {
-            val events = calendarRepository.getTodayEvents()
-            _uiState.update { it.copy(todayEvents = events) }
+        calendarJob?.cancel()
+        calendarJob = viewModelScope.launch {
+            try {
+                sources = calendarRepository.sources()
+                unfiltered = calendarRepository.getTodayEvents()
+                _uiState.update { it.copy(todayEvents = unfiltered.forCalendars(selection)) }
+            } catch (_: SecurityException) {
+                calendarPermissionGranted.value = false
+            }
         }
     }
 

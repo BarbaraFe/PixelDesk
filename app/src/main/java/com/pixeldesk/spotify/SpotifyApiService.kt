@@ -67,7 +67,25 @@ class SpotifyApiService {
 
     /** GET /me/player — estado de reprodução, conteúdo atual, dispositivo ativo. */
     fun getPlayerState(accessToken: String): ApiResult<PlayerStateResponse?> {
-        val connection = openConnection("https://api.spotify.com/v1/me/player", "GET", accessToken) ?: return ApiResult.NetworkError
+        val primary = readPlayer(accessToken, "player")
+        return withCurrentlyPlayingFallback(primary) {
+            readPlayer(accessToken, "player/currently-playing")
+        }
+    }
+
+    internal fun withCurrentlyPlayingFallback(
+        primary: ApiResult<PlayerStateResponse?>,
+        fallback: () -> ApiResult<PlayerStateResponse?>
+    ): ApiResult<PlayerStateResponse?> {
+        val missing = primary is ApiResult.Success && primary.value?.title.isNullOrBlank()
+        val denied = primary is ApiResult.HttpError && primary.code == 403
+        if (!missing && !denied) return primary
+        val alternate = fallback()
+        return if (denied && alternate is ApiResult.Success && alternate.value == null) primary else alternate
+    }
+
+    private fun readPlayer(accessToken: String, path: String): ApiResult<PlayerStateResponse?> {
+        val connection = openConnection("https://api.spotify.com/v1/me/$path", "GET", accessToken) ?: return ApiResult.NetworkError
 
         return try {
             when (val code = connection.responseCode) {
@@ -97,6 +115,7 @@ class SpotifyApiService {
     private fun sendCommand(url: String, method: String, accessToken: String): ApiResult<Unit> {
         val connection = openConnection(url, method, accessToken) ?: return ApiResult.NetworkError
         return try {
+            connection.outputStream.use { }
             when (val code = connection.responseCode) {
                 in 200..299 -> ApiResult.Success(Unit)
                 401 -> ApiResult.HttpError(401)
@@ -111,7 +130,7 @@ class SpotifyApiService {
         }
     }
 
-    private fun parsePlayerState(body: String): PlayerStateResponse? {
+    internal fun parsePlayerState(body: String): PlayerStateResponse? {
         if (body.isBlank()) return null
         val json = JSONObject(body)
         val item = json.optJSONObject("item") ?: return PlayerStateResponse(
@@ -131,7 +150,7 @@ class SpotifyApiService {
         } else null
 
         val album = item.optJSONObject("album")
-        val images = album?.optJSONArray("images")
+        val images = album?.optJSONArray("images") ?: item.optJSONArray("images")
         val artworkUrl = if (images != null && images.length() > 0) images.getJSONObject(0).optString("url") else null
 
         return PlayerStateResponse(
@@ -139,7 +158,7 @@ class SpotifyApiService {
             progressMs = json.optLong("progress_ms", 0L),
             durationMs = item.optLong("duration_ms", 0L),
             title = item.optString("name", "").takeIf { it.isNotBlank() },
-            artist = artistName,
+            artist = artistName ?: item.optJSONObject("show")?.optString("name"),
             album = album?.optString("name")?.takeIf { it.isNotBlank() },
             artworkUrl = artworkUrl,
             deviceName = json.optJSONObject("device")?.optString("name")
@@ -188,7 +207,7 @@ class SpotifyApiService {
                 readTimeout = 10_000
                 setRequestProperty("Authorization", "Bearer $accessToken")
                 if (method == "PUT" || method == "POST") {
-                    doOutput = false
+                    doOutput = true
                     setFixedLengthStreamingMode(0)
                 }
             }

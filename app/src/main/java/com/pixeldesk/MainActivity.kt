@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pixeldesk.brightness.BrightnessController
 import com.pixeldesk.settings.OrientationMode
+import com.pixeldesk.spotify.SpotifyAuthState
 import com.pixeldesk.ui.AgendaScreen
 import com.pixeldesk.ui.CreateTimerScreen
 import com.pixeldesk.ui.Dashboard
@@ -57,15 +61,18 @@ class MainActivity : ComponentActivity() {
         val brightnessController = BrightnessController(window)
 
         setContent {
-            PixelDeskTheme {
-                val viewModel: PixelDeskViewModel = viewModel()
+            val viewModel: PixelDeskViewModel = viewModel()
+            PixelDeskTheme(light = viewModel.light) {
                 viewModelRef = viewModel
 
                 LaunchedEffect(viewModel) {
                     viewModel.attachWindow(brightnessController)
                     // Se a Activity foi aberta a partir do deep link do Spotify (ex.: app
                     // estava fechado durante o login), processa aqui também.
-                    intent?.data?.let { viewModel.handleSpotifyRedirect(it) }
+                    intent?.data?.let { uri ->
+                        intent.data = null
+                        viewModel.handleSpotifyRedirect(uri)
+                    }
                 }
 
                 // Mecanismo oficial de permissão do Android — este launcher só dispara o
@@ -84,6 +91,8 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_START) {
                             viewModel.onResumeFromForeground()
+                        } else if (event == Lifecycle.Event.ON_STOP) {
+                            viewModel.onBackground()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -108,8 +117,28 @@ class MainActivity : ComponentActivity() {
                 var showAgenda by remember { mutableStateOf(false) }
                 var showCreateTimer by remember { mutableStateOf(false) }
 
+                var awaitingSpotify by remember { mutableStateOf(false) }
+                LaunchedEffect(uiState.spotifyAuthState) {
+                    if (awaitingSpotify && uiState.spotifyAuthState == SpotifyAuthState.CONNECTED) {
+                        awaitingSpotify = false
+                        showSettings = false
+                        viewModel.onInteraction()
+                    }
+                }
+
                 val showPermissionPrompt =
                     !uiState.calendarPermissionGranted && !uiState.settings.calendarPermissionRequested
+
+                val fullPanel = viewModel.immersive && !showSettings && !showAgenda &&
+                    !showCreateTimer && !showPermissionPrompt
+                LaunchedEffect(fullPanel, viewModel.light) {
+                    val bars = WindowCompat.getInsetsController(window, window.decorView)
+                    bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    bars.isAppearanceLightStatusBars = viewModel.light
+                    bars.isAppearanceLightNavigationBars = viewModel.light
+                    if (fullPanel) bars.hide(WindowInsetsCompat.Type.systemBars())
+                    else bars.show(WindowInsetsCompat.Type.systemBars())
+                }
 
                 when {
                     showPermissionPrompt -> {
@@ -125,6 +154,15 @@ class MainActivity : ComponentActivity() {
 
                     showSettings -> {
                         SettingsScreen(
+                            light = viewModel.light,
+                            onTheme = viewModel::changeTheme,
+                            mascotEnabled = viewModel.mascotEnabled,
+                            onMascot = viewModel::changeMascot,
+                            immersive = viewModel.immersive,
+                            onImmersive = viewModel::changeImmersive,
+                            calendars = viewModel.sources,
+                            selection = viewModel.selection,
+                            onSelect = viewModel::chooseSources,
                             settings = uiState.settings,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
                             spotifyAuthState = uiState.spotifyAuthState,
@@ -142,7 +180,15 @@ class MainActivity : ComponentActivity() {
                             onConnectSpotify = {
                                 val url = viewModel.connectSpotify()
                                 if (url != null) {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    awaitingSpotify = true
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        awaitingSpotify = false
+                                        viewModel.disconnectSpotify()
+                                        android.widget.Toast.makeText(this@MainActivity,
+                                            "Abra o login com um navegador instalado.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             onDisconnectSpotify = { viewModel.disconnectSpotify() }
@@ -169,6 +215,7 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         Dashboard(
                             state = uiState.deviceState,
+                            mascotEnabled = viewModel.mascotEnabled,
                             todayEvents = uiState.todayEvents,
                             calendarPermissionGranted = uiState.calendarPermissionGranted,
                             weather = uiState.weather,
@@ -205,6 +252,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         intent.data?.let { uri ->
             if (::viewModelRef.isInitialized) {
+                intent.data = null
                 viewModelRef.handleSpotifyRedirect(uri)
             }
         }

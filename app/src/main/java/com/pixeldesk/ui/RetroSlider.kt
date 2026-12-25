@@ -48,6 +48,8 @@ fun RetroSlider(
         Spacer(Modifier.height(8.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val activeColor = PixelAmber
+            val trackColor = PixelBorder
             Canvas(
                 modifier = Modifier
                     .weight(1f)
@@ -69,7 +71,7 @@ fun RetroSlider(
                 for (i in 0 until blockCount) {
                     val filled = i < filledBlocks
                     drawRect(
-                        color = if (filled) PixelAmber else PixelBorder,
+                        color = if (filled) activeColor else trackColor,
                         topLeft = Offset(i * blockWidth + 1.5f, 0f),
                         size = Size((blockWidth - 3f).coerceAtLeast(1f), size.height)
                     )

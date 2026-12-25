@@ -2,7 +2,12 @@ package com.pixeldesk.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,16 +31,12 @@ import com.pixeldesk.timer.TimerStatus
 import com.pixeldesk.ui.theme.PixelTextSecondary
 import com.pixeldesk.weather.WeatherUiState
 
-/**
- * Tela principal do PixelDesk: relógio + data + agenda + clima + timer + mídia, com
- * layouts dedicados para retrato ([PortraitActiveContent]/[PortraitRestContent]) e
- * paisagem ([LandscapeActiveContent]/[LandscapeRestContent]) — este composable só decide
- * qual usar (via [LocalConfiguration]) e desenha o que é comum aos dois: a textura de
- * fundo, a engrenagem, a detecção de toque, e o overlay de "timer finalizado".
- *
- * Novidade da 0.6: mídia (Android MediaSession). Lógica de brilho, inatividade,
- * calendário, clima, timer e mídia continua fora daqui.
- */
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.pixeldesk.ui.theme.*
+
 @Composable
 fun Dashboard(
     state: DeviceState,
@@ -57,116 +58,58 @@ fun Dashboard(
     onMediaPlayPause: () -> Unit,
     onMediaNext: () -> Unit,
     onMediaPrevious: () -> Unit,
-    onOpenMediaSource: () -> Unit
+    onOpenMediaSource: () -> Unit,
+    mascotEnabled: Boolean = true
 ) {
+    val interact by rememberUpdatedState(onInteraction)
     val clock by rememberClock()
-    val nowMillis by rememberNowMillis()
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onInteraction() })
+    val now by rememberNowMillis()
+    val active = state == DeviceState.ATIVO
+    PlannerDialog()
+    BoxWithConstraints(Modifier.fillMaxSize().background(PixelBackground)
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                interact()
             }
-    ) {
-        ScreenTexture(modifier = Modifier.fillMaxSize())
-
-        if (state == DeviceState.ATIVO) {
-            Text(
-                text = "⚙",
-                style = MaterialTheme.typography.titleLarge,
-                color = PixelTextSecondary,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(20.dp)
-                    .clickable { onOpenSettings() }
-            )
-        }
-
-        if (isLandscape) {
-            when (state) {
-                DeviceState.ATIVO -> LandscapeActiveContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    onOpenAgenda = onOpenAgenda,
-                    onOpenSettings = onOpenSettings,
-                    onRefreshWeather = onRefreshWeather,
-                    onCreateTimer = onCreateTimer,
-                    onPauseTimer = onPauseTimer,
-                    onResumeTimer = onResumeTimer,
-                    onRestartTimer = onRestartTimer,
-                    onCancelTimer = onCancelTimer,
-                    onMediaPlayPause = onMediaPlayPause,
-                    onMediaNext = onMediaNext,
-                    onMediaPrevious = onMediaPrevious,
-                    onOpenMediaSource = onOpenMediaSource,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                DeviceState.REPOUSO -> LandscapeRestContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+        }) {
+        val wide = maxWidth > maxHeight
+        val density = LocalDensity.current
+        val factor = if (wide) minOf(maxWidth / 600.dp, maxHeight / 302.dp)
+            else minOf(maxWidth / 320.dp, maxHeight / 548.dp)
+        CompositionLocalProvider(LocalDensity provides Density(
+            density.density * factor.coerceIn(.55f, 1.15f), density.fontScale.coerceAtMost(1.15f))) {
+            val face: @Composable () -> Unit = {
+                ClockFace(clock.time, clock.dateLine, weather, active, onRefreshWeather, onOpenSettings)
             }
-        } else {
-            when (state) {
-                DeviceState.ATIVO -> PortraitActiveContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    onOpenAgenda = onOpenAgenda,
-                    onOpenSettings = onOpenSettings,
-                    onRefreshWeather = onRefreshWeather,
-                    onCreateTimer = onCreateTimer,
-                    onPauseTimer = onPauseTimer,
-                    onResumeTimer = onResumeTimer,
-                    onRestartTimer = onRestartTimer,
-                    onCancelTimer = onCancelTimer,
-                    onMediaPlayPause = onMediaPlayPause,
-                    onMediaNext = onMediaNext,
-                    onMediaPrevious = onMediaPrevious,
-                    onOpenMediaSource = onOpenMediaSource,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-
-                DeviceState.REPOUSO -> PortraitRestContent(
-                    time = clock.time,
-                    dateLine = clock.dateLine,
-                    todayEvents = todayEvents,
-                    calendarPermissionGranted = calendarPermissionGranted,
-                    weather = weather,
-                    timer = timer,
-                    media = media,
-                    nowMillis = nowMillis,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+            val agenda: @Composable () -> Unit = {
+                DeskAgenda(todayEvents, calendarPermissionGranted, now, active, onOpenAgenda, onOpenSettings)
             }
-        }
-
-        // Overlay de "timer finalizado": aparece por cima de qualquer layout/modo, e só
-        // some quando a usuária tocar em DISPENSAR (nunca sozinho).
-        if (timer.status == TimerStatus.FINISHED) {
-            TimerFinishedOverlay(onDismiss = onDismissTimer)
+            val tasks: @Composable () -> Unit = { PlannerSection(now, active) }
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (mascotEnabled) {
+                        SmilingBot(active, media.isPlaying)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    if (!wide && timer.status in listOf(TimerStatus.RUNNING, TimerStatus.PAUSED)) {
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        DeskText("PIXELDESK", Modifier.weight(1f), 12, PixelTextSecondary)
+                    }
+                    TimerStrip(timer, active, onCreateTimer, onPauseTimer, onResumeTimer, onRestartTimer, onCancelTimer)
+                    if (active) Action("⚙", "Configurações", onOpenSettings)
+                }
+                Box(Modifier.weight(1f)) {
+                    if (wide) LandscapePanel(face, agenda, tasks) else PortraitPanel(face, agenda, tasks)
+                }
+                if (media.hasVisibleContent) {
+                    Rule()
+                    MediaSection(media, now, onMediaPlayPause, onMediaNext, onMediaPrevious,
+                        onOpenMediaSource, compact = !active, wide = wide)
+                }
+            }
+            if (timer.status == TimerStatus.FINISHED) TimerFinishedOverlay(onDismissTimer)
         }
     }
 }

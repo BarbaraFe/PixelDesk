@@ -37,7 +37,7 @@ fun PermissionScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(32.dp),
+            .padding(12.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -47,7 +47,7 @@ fun PermissionScreen(
             color = PixelTextSecondary
         )
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(8.dp))
 
         Text(
             text = "ACESSO AO CALENDÁRIO",
@@ -55,7 +55,7 @@ fun PermissionScreen(
             color = PixelTextPrimary
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(6.dp))
 
         Text(
             text = "Para mostrar seus próximos compromissos, precisamos acessar seu calendário.",
@@ -64,11 +64,11 @@ fun PermissionScreen(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(10.dp))
 
         RetroButton(text = "PERMITIR", onClick = onAllow, emphasized = true)
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(6.dp))
 
         RetroButton(text = "AGORA NÃO", onClick = onSkip, emphasized = false)
     }

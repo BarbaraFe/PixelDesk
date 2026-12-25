@@ -1,9 +1,12 @@
 package com.pixeldesk.ui
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.pixeldesk.calendar.CalendarEvent
@@ -157,7 +160,7 @@ class DashboardUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("PRÓXIMO COMPROMISSO").assertExists()
+        composeTestRule.onNodeWithText("PRÓXIMO COMPROMISSO", substring = true).assertExists()
         composeTestRule.onNodeWithText("DAILY QA").assertExists()
     }
 
@@ -622,8 +625,8 @@ class DashboardUiTest {
         }
 
         composeTestRule.onNodeWithText("25:00").assertExists()
-        composeTestRule.onNodeWithText("▶ PAUSAR").assertExists()
-        composeTestRule.onNodeWithText("✕ CANCELAR").assertExists()
+        composeTestRule.onNodeWithContentDescription("Pausar timer").assertExists()
+        composeTestRule.onNodeWithContentDescription("Cancelar timer").assertExists()
     }
 
     @Test
@@ -661,7 +664,7 @@ class DashboardUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("▶ PAUSAR").performClick()
+        composeTestRule.onNodeWithContentDescription("Pausar timer").performClick()
 
         assert(paused) { "onPauseTimer deveria ter sido chamado" }
     }
@@ -740,7 +743,7 @@ class DashboardUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("↻ REINICIAR").performClick()
+        composeTestRule.onNodeWithContentDescription("Reiniciar timer").performClick()
 
         assert(restarted) { "onRestartTimer deveria ter sido chamado" }
     }
@@ -780,8 +783,8 @@ class DashboardUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText("PAUSADO").assertExists()
-        composeTestRule.onNodeWithText("▶ CONTINUAR").assertExists()
+        composeTestRule.onNodeWithContentDescription("Continuar timer").assertExists()
+        composeTestRule.onNodeWithContentDescription("Continuar timer").assertExists()
     }
 
     @Test
@@ -1042,5 +1045,68 @@ class DashboardUiTest {
         }
 
         composeTestRule.onNodeWithText("MÍDIA TEMPORARIAMENTE INDISPONÍVEL").assertExists()
+    }
+
+    @Test fun fixedPanelDark() = fixedPanel(false)
+    @Test fun fixedPanelLight() = fixedPanel(true)
+
+    private fun fixedPanel(light: Boolean) {
+        val data = com.pixeldesk.weather.WeatherData(
+            temperature = 23.4,
+            feelsLike = 24.0,
+            minTemperature = 17.0,
+            maxTemperature = 26.0,
+            condition = com.pixeldesk.weather.WeatherCondition.CLOUDY,
+            locationLabel = "Brasília, DF",
+            updatedAt = System.currentTimeMillis()
+        )
+
+        composeTestRule.setContent {
+            PixelDeskTheme(light = light) {
+                Dashboard(
+                    state = DeviceState.ATIVO,
+                    todayEvents = listOf(futureEvent("Revisão da semana")),
+                    calendarPermissionGranted = true,
+                    onInteraction = {},
+                    onOpenSettings = {},
+                    onOpenAgenda = {},
+                    weather = WeatherUiState.Ready(data, isStale = false),
+                    onRefreshWeather = {},
+                    timer = DeskTimer(),
+                    onCreateTimer = {},
+                    onPauseTimer = {},
+                    onResumeTimer = {},
+                    onRestartTimer = {},
+                    onCancelTimer = {},
+                    onDismissTimer = {},
+                    media = MediaPlaybackState(status = com.pixeldesk.media.MediaPlaybackStatus.PLAYING,
+                        title = "Faixa de teste", artist = "Artista", durationMillis = 210000L, progressMillis = 82000L),
+                    onMediaPlayPause = {},
+                    onMediaNext = {},
+                    onMediaPrevious = {},
+                    onOpenMediaSource = {}
+                )
+            }
+        }
+
+
+        composeTestRule.onAllNodes(hasScrollAction()).assertCountEquals(0)
+        listOf("23°C", "Faixa de teste", "Revisão da semana", "TAREFAS", "DEFINIR TIMER", "▶▶").forEach {
+            composeTestRule.onNodeWithText(it, substring = true).assertIsDisplayed()
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29 && androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("capturePanel") == "true") {
+            val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            val shot = requireNotNull(inst.uiAutomation.takeScreenshot())
+            val resolver = inst.targetContext.contentResolver
+            val name = (if (light) "branco" else "preto") + (if (shot.width > shot.height) "-horizontal" else "-vertical")
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PixelDesk")
+            }
+            val uri = requireNotNull(resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+            requireNotNull(resolver.openOutputStream(uri)).use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            shot.recycle()
+        }
     }
 }

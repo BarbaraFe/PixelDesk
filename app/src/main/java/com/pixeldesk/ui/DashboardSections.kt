@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -44,364 +47,145 @@ import com.pixeldesk.weather.WeatherUiState
 import com.pixeldesk.weather.formatElapsedSince
 import com.pixeldesk.weather.formatTemperature
 
-/**
- * Blocos de UI reutilizados pelos dois layouts (retrato e paisagem) — nenhum deles sabe
- * em qual layout está sendo usado, só recebe dados e callbacks. Preservados literalmente
- * da 0.3/0.4 (CalendarSection, WeatherSection, ScreenTexture, Divider); TimerSection e
- * TimerFinishedOverlay são novos na 0.5.
- */
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
-/** Linha divisória fina reutilizada entre os blocos do modo ATIVO. */
 @Composable
-fun DashboardDivider() {
-    Spacer(modifier = Modifier.height(28.dp))
-    Box(
-        modifier = Modifier
-            .width(160.dp)
-            .height(1.dp)
-            .background(PixelBorder)
-    )
-    Spacer(modifier = Modifier.height(28.dp))
+internal fun DeskText(value: String, modifier: Modifier = Modifier, points: Int = 14,
+    color: Color = PixelTextPrimary) {
+    Text(value, modifier, color = color, fontSize = points.sp, lineHeight = (points + 3).sp,
+        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
 }
 
-/**
- * Textura extremamente sutil de linhas horizontais, lembrando a matriz de pixels de um
- * display antigo. O Canvas é redesenhado apenas quando o tamanho da tela muda (não há
- * animação nem loop), então o custo de GPU/bateria é desprezível.
- */
 @Composable
-fun ScreenTexture(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val lineSpacing = 4.dp.toPx()
-        var y = 0f
-        while (y < size.height) {
-            drawLine(
-                color = PixelBorder.copy(alpha = 0.06f),
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1f,
-                cap = StrokeCap.Butt
-            )
-            y += lineSpacing
-        }
+internal fun Action(label: String, description: String, tap: () -> Unit) {
+    Box(Modifier.size(43.dp).semantics { contentDescription = description }.clickable(onClick = tap),
+        contentAlignment = Alignment.Center) {
+        DeskText(label, points = if (label.length == 1) 21 else 14)
     }
 }
 
-/**
- * Bloco de agenda: próximo compromisso, evento em andamento, "agenda livre" ou aviso de
- * permissão. Tocar nele abre a agenda completa (ou as configurações, se o calendário
- * estiver indisponível). Preservado da 0.3.
- */
 @Composable
-fun CalendarSection(
-    events: List<CalendarEvent>,
-    calendarPermissionGranted: Boolean,
-    nowMillis: Long,
-    onOpenAgenda: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    if (!calendarPermissionGranted) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenSettings() },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "CALENDÁRIO INDISPONÍVEL",
-                style = MaterialTheme.typography.labelSmall,
-                color = PixelRed
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "ACESSO NÃO AUTORIZADO",
-                style = MaterialTheme.typography.bodyLarge,
-                color = PixelTextSecondary,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "⚙ CONFIGURAÇÕES",
-                style = MaterialTheme.typography.labelSmall,
-                color = PixelTextSecondary
-            )
-        }
-        return
-    }
-
-    val highlight = remember(events, nowMillis) { AgendaState.computeHighlight(events, nowMillis) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onOpenAgenda() },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        when (highlight) {
-            is AgendaHighlight.NoEvents -> {
-                Text(
-                    text = "SEM MAIS COMPROMISSOS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PixelTextSecondary
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "AGENDA LIVRE",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary
-                )
-            }
-
-            is AgendaHighlight.Upcoming -> {
-                Text(
-                    text = "PRÓXIMO COMPROMISSO",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PixelAmber
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = highlight.event.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextPrimary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${formatClockTime(highlight.event.startTime)} → ${formatClockTime(highlight.event.endTime)}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "COMEÇA EM",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PixelTextSecondary
-                )
-                Text(
-                    text = AgendaState.formatCountdown(highlight.event.startTime - nowMillis),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = PixelAmber
-                )
-            }
-
-            is AgendaHighlight.Ongoing -> {
-                Text(
-                    text = "EM ANDAMENTO",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PixelAmber
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = highlight.event.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextPrimary,
-                    textAlign = TextAlign.Center
-                )
-                if (highlight.simultaneousCount > 0) {
-                    val sufixo = if (highlight.simultaneousCount > 1) "s" else ""
-                    Text(
-                        text = "+ ${highlight.simultaneousCount} outro evento$sufixo",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PixelTextSecondary
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${formatClockTime(highlight.event.startTime)} → ${formatClockTime(highlight.event.endTime)}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "TERMINA EM",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PixelTextSecondary
-                )
-                Text(
-                    text = AgendaState.formatCountdown(highlight.event.endTime - nowMillis),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = PixelAmber
-                )
-            }
-        }
+internal fun Rule() {
+    Row(Modifier.fillMaxWidth().height(1.dp)) {
+        Box(Modifier.width(16.dp).fillMaxHeight().background(PixelAmber))
+        Spacer(Modifier.width(4.dp))
+        Box(Modifier.weight(1f).fillMaxHeight().background(PixelBorder))
     }
 }
 
-/**
- * Bloco de clima. Cobre os estados de carregando, não configurado, indisponível (sem
- * internet e sem cache) e pronto (com indicação de dado desatualizado quando vem do
- * cache). Tocar atualiza manualmente — desabilitado durante o carregamento, para não
- * disparar duas requisições ao mesmo tempo. Preservado da 0.4.
- */
 @Composable
-fun WeatherSection(
-    weather: WeatherUiState,
-    nowMillis: Long,
-    onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit,
-    // Landscape tem menos altura disponível por quadrante (3 linhas divididas na tela
-    // toda) do que o retrato — no modo compacto omitimos sensação térmica e "atualizado"
-    // para o bloco sempre caber sem cortar texto (era o bug reportado no print).
-    compact: Boolean = false
-) {
-    val isLoading = weather is WeatherUiState.Loading
+internal fun SmilingBot(active: Boolean, playing: Boolean = false) {
+    var blink by remember { mutableStateOf(false) }
+    LaunchedEffect(active) {
+        blink = false
+        while (active) {
+            delay(5200)
+            blink = true
+            delay(160)
+            blink = false
+        }
+    }
+    val ink = PixelTextPrimary
+    val orange = PixelAmber
+    Canvas(Modifier.size(30.dp)) {
+        val unit = size.width / 15
+        fun block(x: Int, y: Int, w: Int, h: Int, c: Color = ink) =
+            drawRect(c, Offset(x * unit, y * unit), Size(w * unit, h * unit))
+        block(7,1,1,3)
+        block(6,0,3,2,orange)
+        block(3,4,9,1)
+        block(2,5,1,7)
+        block(12,5,1,7)
+        block(3,12,9,1)
+        block(0,7,2,3,orange)
+        block(13,7,2,3,orange)
+        for (x in listOf(4,9)) block(x, if (blink || !active) 7 else 6,2,if (blink || !active) 1 else 2)
+        block(5,9,1,1)
+        block(9,9,1,1)
+        block(6,10,3,if (playing && active && !blink) 2 else 1, if (playing && active) orange else ink)
+    }
+}
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = !isLoading) {
-                if (weather is WeatherUiState.NotConfigured) onOpenSettings() else onRefresh()
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        when (weather) {
-            is WeatherUiState.Loading -> {
-                Text("CLIMA", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-                Spacer(Modifier.height(6.dp))
-                Text("CARREGANDO...", style = MaterialTheme.typography.bodyLarge, color = PixelTextSecondary)
+@Composable
+internal fun ClockFace(time: String, date: String, weather: WeatherUiState, active: Boolean,
+    refresh: () -> Unit, settings: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth * .83f, (maxHeight - 83.dp).coerceAtLeast(28.dp) * 3.55f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                OrbitPlate(time)
+                PixelClock(time, Modifier.width(width).background(com.pixeldesk.ui.theme.PixelBackground.copy(alpha = .89f)))
             }
-
-            is WeatherUiState.NotConfigured -> {
-                Text("CLIMA", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "LOCAL NÃO CONFIGURADO",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(12.dp))
-                Text("⚙ CONFIGURAÇÕES", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-            }
-
-            is WeatherUiState.Unavailable -> {
-                Text("CLIMA", style = MaterialTheme.typography.labelSmall, color = PixelRed)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "NÃO FOI POSSÍVEL ATUALIZAR",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("TOQUE PARA TENTAR NOVAMENTE", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-            }
-
-            is WeatherUiState.Ready -> {
-                if (!compact) {
-                    WeatherIcon(condition = weather.data.condition, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(8.dp))
-                }
-
-                Text(
-                    text = formatTemperature(weather.data.temperature),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = PixelTextPrimary
-                )
-                Text(
-                    text = weather.data.condition.label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PixelTextSecondary
-                )
-
-                if (weather.data.minTemperature != null && weather.data.maxTemperature != null) {
-                    Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
-                    Text(
-                        text = "${formatTemperature(weather.data.maxTemperature)} / ${formatTemperature(weather.data.minTemperature)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = PixelTextSecondary
-                    )
-                }
-
-                if (!compact) {
-                    weather.data.feelsLike?.let { feelsLike ->
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "SENS. ${formatTemperature(feelsLike)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = PixelTextSecondary
-                        )
+            DeskText(date, points = 13)
+            Row(Modifier.height(39.dp).clickable(enabled = active && weather !is WeatherUiState.Loading) {
+                if (weather is WeatherUiState.NotConfigured) settings() else refresh()
+            }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                when (weather) {
+                    is WeatherUiState.Ready -> {
+                        WeatherIcon(weather.data.condition, Modifier.size(21.dp))
+                        DeskText(formatTemperature(weather.data.temperature), points = 16)
+                        DeskText(weather.data.condition.label, Modifier.weight(1f, false), 11, PixelTextSecondary)
+                        if (weather.isStale) DeskText("CACHE", points = 10, color = PixelAmber)
+                        else weather.data.feelsLike?.let { DeskText("SENS. ${formatTemperature(it)}", points = 10, color = PixelTextSecondary) }
                     }
-
-                    Spacer(Modifier.height(10.dp))
-                    val updatedLabel = if (weather.isStale) {
-                        "ATUALIZADO ${formatElapsedSince(weather.data.updatedAt, nowMillis)} • SEM CONEXÃO"
-                    } else {
-                        "ATUALIZADO ${formatClockTime(weather.data.updatedAt)}"
-                    }
-                    Text(text = updatedLabel, style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
+                    WeatherUiState.Loading -> DeskText("CARREGANDO...")
+                    WeatherUiState.Unavailable -> DeskText("NÃO FOI POSSÍVEL ATUALIZAR", points = 12)
+                    WeatherUiState.NotConfigured -> DeskText("CONFIGURAR CLIMA", points = 12, color = PixelAmber)
                 }
             }
         }
     }
 }
 
-/**
- * Bloco de timer. Quando IDLE, mostra só o rótulo discreto "DEFINIR TIMER" que abre a
- * tela de criação. Quando RUNNING/PAUSED, mostra a contagem em destaque (cor âmbar do
- * sistema) e os controles de pausar/continuar, reiniciar e cancelar — como uma lista de
- * comandos de texto sublinhado, não botões modernos com caixa. O estado FINISHED é
- * tratado à parte, pelo [TimerFinishedOverlay] — este composable não desenha nada nesse caso.
- */
 @Composable
-fun TimerSection(
-    timer: DeskTimer,
-    onCreateTimer: () -> Unit,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onRestart: () -> Unit,
-    onCancel: () -> Unit
-) {
-    when (timer.status) {
-        TimerStatus.IDLE, TimerStatus.CANCELED -> {
-            RetroTextAction(
-                text = "DEFINIR TIMER",
-                color = PixelTextSecondary,
-                onClick = onCreateTimer
-            )
+internal fun DeskAgenda(events: List<CalendarEvent>, granted: Boolean, now: Long, active: Boolean,
+    open: () -> Unit, settings: () -> Unit) {
+    val highlight = AgendaState.computeHighlight(events, now)
+    val event = when (highlight) {
+        is AgendaHighlight.Ongoing -> highlight.event
+        is AgendaHighlight.Upcoming -> highlight.event
+        else -> events.firstOrNull { it.allDay }
+    }
+    Column(Modifier.fillMaxSize().clickable(enabled = active) { if (granted) open() else settings() },
+        verticalArrangement = Arrangement.Center) {
+        DeskText(when {
+            !granted -> "CALENDÁRIO INDISPONÍVEL"
+            event == null -> "01  /  AGENDA"
+            event.allDay -> "DIA INTEIRO"
+            event.isOngoing(now) -> "EM ANDAMENTO"
+            else -> "01  /  PRÓXIMO COMPROMISSO"
+        }, points = 11, color = PixelAmber)
+        Spacer(Modifier.height(4.dp))
+        DeskText(if (!granted) "ACESSO NÃO AUTORIZADO" else event?.title ?: "AGENDA LIVRE", points = 16)
+        if (granted && event != null && !event.allDay) {
+            DeskText(formatClockTime(event.startTime) + " – " + formatClockTime(event.endTime),
+                points = 12, color = PixelTextSecondary)
+        } else if (granted && events.isNotEmpty()) {
+            DeskText("Ver agenda completa", points = 12, color = PixelTextSecondary)
         }
-
-        TimerStatus.RUNNING, TimerStatus.PAUSED -> {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = "TIMER", style = MaterialTheme.typography.labelSmall, color = PixelAmber)
-                if (timer.status == TimerStatus.PAUSED) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = "PAUSADO", style = MaterialTheme.typography.labelSmall, color = PixelTextSecondary)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = formatTimerRemaining(timer.remainingMillis),
-                    style = MaterialTheme.typography.displayMedium,
-                    color = if (timer.status == TimerStatus.RUNNING) PixelAmber else PixelTextPrimary
-                )
-                Spacer(Modifier.height(16.dp))
-                Row {
-                    RetroTextAction(
-                        text = if (timer.status == TimerStatus.RUNNING) "▶ PAUSAR" else "▶ CONTINUAR",
-                        color = PixelAmber,
-                        onClick = { if (timer.status == TimerStatus.RUNNING) onPause() else onResume() }
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    RetroTextAction(text = "↻ REINICIAR", color = PixelTextSecondary, onClick = onRestart)
-                    Spacer(Modifier.width(20.dp))
-                    RetroTextAction(text = "✕ CANCELAR", color = PixelTextSecondary, onClick = onCancel)
-                }
-            }
-        }
-
-        TimerStatus.FINISHED -> Unit
     }
 }
 
-/** Versão mínima do timer para o modo REPOUSO: só o número, sem controles. */
 @Composable
-fun TimerMiniLine(timer: DeskTimer) {
+internal fun TimerStrip(timer: DeskTimer, active: Boolean, create: () -> Unit,
+    pause: () -> Unit, resume: () -> Unit, restart: () -> Unit, cancel: () -> Unit) {
     if (timer.status == TimerStatus.RUNNING || timer.status == TimerStatus.PAUSED) {
-        Text(
-            text = formatTimerRemaining(timer.remainingMillis),
-            style = MaterialTheme.typography.bodyLarge,
-            color = PixelTextSecondary
-        )
+        val running = timer.status == TimerStatus.RUNNING
+        DeskText(formatTimerRemaining(timer.remainingMillis), points = 14, color = PixelAmber)
+        if (active) {
+            Action(if (running) "Ⅱ" else "▶", if (running) "Pausar timer" else "Continuar timer", if (running) pause else resume)
+            Action("↻", "Reiniciar timer", restart)
+            Action("×", "Cancelar timer", cancel)
+        }
+    } else if (active) {
+        DeskText("DEFINIR TIMER", Modifier.clickable(onClick = create).padding(10.dp), 11, PixelTextSecondary)
     }
 }
 

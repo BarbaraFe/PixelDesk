@@ -35,4 +35,8 @@ class CalendarRepository(private val context: Context) {
             manager.queryEventsForDay(LocalDate.now())
         }
     }
+
+    suspend fun sources(): List<CalendarSource> = withContext(Dispatchers.IO) {
+        if (hasPermission()) manager.sources() else emptyList()
+    }
 }

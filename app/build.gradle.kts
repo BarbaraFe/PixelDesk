@@ -8,14 +8,14 @@ plugins {
 // 0.6 FIX: lê Client ID/Redirect URI do local.properties (nunca commitado — já está no
 // .gitignore padrão do Android) em vez de hardcoded no código-fonte. Se as chaves não
 // existirem ainda (ex.: build limpo antes de configurar o Spotify), cai em strings
-// vazias — SpotifyConfig.isConfigured() trata isso sem quebrar o app.
+// vazias — o Client ID também pode ser informado no aplicativo.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) {
         file.inputStream().use { load(it) }
     }
 }
-val spotifyClientId: String = localProperties.getProperty("SPOTIFY_CLIENT_ID", "")
+val spotifyClientId: String = localProperties.getProperty("SPOTIFY_CLIENT_ID", System.getenv("SPOTIFY_CLIENT_ID").orEmpty()).trim()
 val spotifyRedirectUri: String = localProperties.getProperty("SPOTIFY_REDIRECT_URI", "pixeldesk://spotify/callback")
 
 android {
@@ -26,8 +26,8 @@ android {
         applicationId = "com.pixeldesk"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.6-fix"
+        versionCode = 12
+        versionName = "1.0.0-rc2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -100,6 +100,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.6.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
 
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.02.00"))

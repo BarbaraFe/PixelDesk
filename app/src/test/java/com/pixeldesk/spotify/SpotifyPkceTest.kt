@@ -7,6 +7,12 @@ import org.junit.Test
 import java.security.SecureRandom
 
 class SpotifyPkceTest {
+    @Test
+    fun rfc7636AppendixB() {
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            SpotifyPkce.generateCodeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+    }
+
 
     @Test
     fun `code verifier tem tamanho dentro do exigido pela RFC 7636 (43 a 128)`() {

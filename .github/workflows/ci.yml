@@ -1,34 +1,122 @@
 name: CI
-
 on:
   push:
-    branches:
-      - main
-      - feature/**
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixeldesk-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
-
     runs-on: ubuntu-latest
-
+    timeout-minutes: 40
+    env:
+      SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
     steps:
-      - name: Baixar código
-        uses: actions/checkout@v4
-
-      - name: Configurar Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Dar permissão ao Gradle
-        run: chmod +x ./gradlew
-
-      - name: Executar testes
-        run: ./gradlew test
-
-      - name: Gerar APK
+          cache: gradle
+      - run: chmod +x ./gradlew
+      - name: Conferir configuração do Spotify
+        run: |
+          if [ -z "$SPOTIFY_CLIENT_ID" ]; then
+            echo "::warning::SPOTIFY_CLIENT_ID ausente. Defina o Client ID público em Configurações no aparelho."
+          fi
+      - name: Compilar o aplicativo
         run: ./gradlew assembleDebug
+      - name: Executar testes unitários
+        run: ./gradlew test
+      - name: Compilar testes de interface
+        run: ./gradlew assembleDebugAndroidTest
+      - name: Verificar Android Lint
+        run: ./gradlew lintDebug
+      - name: Relatórios
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: relatorios
+          path: app/build/reports/
+          retention-days: 10
+      - name: Iniciar emulador e executar testes de regressão Android
+        timeout-minutes: 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo chown "$(id -un)" /dev/kvm
+          image="system-images;android-30;google_apis;x86_64"
+          sdkmanager "platform-tools" "emulator" "$image"
+          hash -r
+          command -v adb || { echo 'ADB ausente após a instalação do SDK'; exit 1; }
+          command -v emulator || { echo 'Emulador ausente após a instalação do SDK'; exit 1; }
+          trap 'adb emu kill || true' EXIT
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n pixeltest -k "$image" --force
+          if [ ! -f "$ANDROID_AVD_HOME/pixeltest.ini" ]; then
+            ini=$(find "$HOME" -name pixeltest.ini -print -quit)
+            test -f "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          emulator -list-avds | grep -Fx pixeltest
+          emulator -avd pixeltest -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 1536 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          export EMULATOR_PID=$!
+          adb start-server
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do kill -0 "$EMULATOR_PID" || exit 1; sleep 3; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          adb shell wm size 720x1560
+          adb shell wm density 320
+          ui=com.pixeldesk.ui
+          cases="$ui.PixelClockTest,$ui.PlannerPersistenceTest,$ui.DashboardUiTest#midiaTocandoMostraTituloArtistaEControles,$ui.DashboardUiTest#midiaComErroMostraMensagemSemQuebrarODashboard"
+          panel="$ui.DashboardUiTest#fixedPanelDark,$ui.DashboardUiTest#fixedPanelLight"
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases,$panel,$ui.SettingsScreenUiTest" -Pandroid.testInstrumentationRunnerArguments.capturePanel=true
+          cp -r app/build/reports/androidTests vertical
+          cp -r app/build/outputs/androidTest-results vertical-results
+          adb shell settings put system user_rotation 1
+          ./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$panel" -Pandroid.testInstrumentationRunnerArguments.capturePanel=true
+          adb pull /sdcard/Pictures/PixelDesk previews
+          for screenshot in branco-vertical preto-vertical branco-horizontal preto-horizontal; do
+            test -s "previews/$screenshot.png"
+          done
+      - name: Capturas do painel com dados de teste
+        uses: actions/upload-artifact@v6
+        with:
+          name: PixelDesk-telas
+          path: previews/
+          retention-days: 10
+      - name: Relatório do emulador
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: testes-android
+          path: |
+            app/build/reports/androidTests/
+            vertical/
+            vertical-results/
+            app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 10
+          if-no-files-found: ignore
+      - name: Publicar APK de teste
+        uses: actions/upload-artifact@v6
+        with:
+          name: PixelDesk-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 10

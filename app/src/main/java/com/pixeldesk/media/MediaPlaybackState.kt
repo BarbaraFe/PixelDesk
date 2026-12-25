@@ -23,7 +23,8 @@ data class MediaPlaybackState(
     val progressUpdatedAtMillis: Long = 0L,
     val artworkUrl: String? = null,
     val deviceName: String? = null,
-    val lastUpdatedMillis: Long = 0L
+    val lastUpdatedMillis: Long = 0L,
+    val message: String? = null
 ) {
     val isAvailable: Boolean get() = status == MediaPlaybackStatus.PLAYING || status == MediaPlaybackStatus.PAUSED
     val isPlaying: Boolean get() = status == MediaPlaybackStatus.PLAYING
@@ -34,5 +35,5 @@ data class MediaPlaybackState(
      * Os layouts usam isto para decidir se reservam espaço para o bloco de mídia no modo
      * ATIVO; o modo REPOUSO continua usando [isAvailable] (não mostra LOADING/ERROR lá).
      */
-    val hasVisibleContent: Boolean get() = status != MediaPlaybackStatus.NO_MEDIA
+    val hasVisibleContent: Boolean get() = status != MediaPlaybackStatus.NO_MEDIA || message != null
 }
